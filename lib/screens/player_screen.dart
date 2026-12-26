@@ -9,8 +9,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
+import '../services/playback_service.dart';
 import '../widgets/player_quality_sheet.dart';
 import '../widgets/share_screen_modal.dart';
+import '../widgets/subtitle_style_sheet.dart';
 import 'cast_screen.dart';
 
 enum _AspectMode {
@@ -75,6 +77,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isMuted = false;
   bool _isLooping = false;
   _AspectMode _aspectMode = _AspectMode.fit;
+
+  final PlaybackService _playbackService = PlaybackService();
+  SubtitleStyleConfig _subtitleStyle = const SubtitleStyleConfig();
 
   int _blockedRedirects = 0;
   double _playbackSpeed = 1.0;
@@ -518,6 +523,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    final ctrl = _videoController;
+    if (ctrl != null && ctrl.value.isInitialized) {
+      _playbackService.savePosition(
+        widget.item.id,
+        ctrl.value.position,
+        ctrl.value.duration,
+      );
+    }
     _hudTimer?.cancel();
     _seekFeedbackTimer?.cancel();
     _videoController?.removeListener(_onVideoTick);
@@ -1050,6 +1063,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               foregroundColor: Colors.white),
                           icon: const Icon(Icons.subtitles_rounded, size: 19),
                           label: const Text('Audio & ST'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            SubtitleStyleSheet.show(
+                              context,
+                              current: _subtitleStyle,
+                              onChanged: (cfg) {
+                                setState(() => _subtitleStyle = cfg);
+                              },
+                            );
+                          },
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
+                          icon: const Icon(Icons.text_fields_rounded, size: 19),
+                          label: const Text('Style ST'),
                         ),
                         if (_isNativeMode) ...[
                           TextButton.icon(

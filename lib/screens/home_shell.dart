@@ -6,6 +6,8 @@ import '../models/download_item.dart';
 import '../models/media_item.dart';
 import '../providers/account_state.dart';
 import '../providers/app_state.dart';
+import '../widgets/mini_player_bar.dart';
+import 'cast_screen.dart';
 import 'catalog_screen.dart';
 import 'detail_screen.dart';
 import 'downloads_screen.dart';
@@ -24,6 +26,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
+  bool _miniPlayerDismissed = false;
+  bool _miniPlaying = true;
 
   void _openCategory(MediaType type) {
     Navigator.of(context).push(
@@ -69,6 +73,10 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final isWide = !Responsive.isMobile(context);
     final account = context.watch<AccountState>();
+    final appState = context.watch<AppState>();
+    final resumeList = appState.continueWatching;
+    final activeMini =
+        (!_miniPlayerDismissed && resumeList.isNotEmpty) ? resumeList.first : null;
 
     final pages = [
       HomeScreen(
@@ -129,9 +137,38 @@ class _HomeShellState extends State<HomeShell> {
             ),
             const VerticalDivider(width: 1),
             Expanded(
-              child: IndexedStack(
-                index: _selectedIndex,
-                children: pages,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: IndexedStack(
+                      index: _selectedIndex,
+                      children: pages,
+                    ),
+                  ),
+                  if (activeMini != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: MiniPlayerBar(
+                        title: activeMini.title,
+                        subtitle: 'Reprendre • ${activeMini.duration}',
+                        progress: activeMini.watchProgress,
+                        isPlaying: _miniPlaying,
+                        onTap: () => _openPlayer(activeMini),
+                        onPlayPause: () =>
+                            setState(() => _miniPlaying = !_miniPlaying),
+                        onCast: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CastScreen(mediaTitle: activeMini.title),
+                            ),
+                          );
+                        },
+                        onClose: () =>
+                            setState(() => _miniPlayerDismissed = true),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -140,9 +177,36 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _selectedIndex,
+            children: pages,
+          ),
+          if (activeMini != null)
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 8,
+              child: MiniPlayerBar(
+                title: activeMini.title,
+                subtitle: 'Reprendre • ${activeMini.duration}',
+                progress: activeMini.watchProgress,
+                isPlaying: _miniPlaying,
+                onTap: () => _openPlayer(activeMini),
+                onPlayPause: () =>
+                    setState(() => _miniPlaying = !_miniPlaying),
+                onCast: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CastScreen(mediaTitle: activeMini.title),
+                    ),
+                  );
+                },
+                onClose: () => setState(() => _miniPlayerDismissed = true),
+              ),
+            ),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
