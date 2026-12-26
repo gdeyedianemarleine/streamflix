@@ -238,6 +238,8 @@ class _PosterImage extends StatelessWidget {
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
+      memCacheWidth: 420,
+      fadeInDuration: const Duration(milliseconds: 200),
       placeholder: (_, __) => Container(color: AppTheme.surface),
       errorWidget: (_, __, ___) => _FallbackPoster(title: title),
     );

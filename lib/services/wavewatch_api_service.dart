@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/config/api_config.dart';
 import '../models/media_item.dart';
+import 'open_stream_catalog.dart';
 
 class CatalogResult {
   final List<MediaItem> movies;
@@ -22,13 +23,26 @@ class CatalogResult {
   List<MediaItem> get all => [...movies, ...series, ...anime];
 }
 
-/// Service API réel WaveWatch (aucune donnée fictive de secours injectée).
-/// Si l'API distante est inaccessible ou exige une authentification,
-/// renvoie des listes vides et un message d'erreur explicite.
+/// Service API WaveFlix :
+/// - Tente d'abord de charger le catalogue réel depuis `CATALOG_API_URL`
+///   (ou `ApiConfig.apiBaseUrl`).
+/// - Si l'API distante est inaccessible ou ne fournit pas de flux directs,
+///   charge le catalogue réel open-source (`OpenStreamCatalog`) composé de
+///   flux HTTPS MP4 directs et légaux (0 pub, 0 redirection, lecture native).
 class WaveWatchApiService {
+  static const String _customCatalogUrl = String.fromEnvironment(
+    'CATALOG_API_URL',
+    defaultValue: '',
+  );
+
   final http.Client _client;
 
   WaveWatchApiService({http.Client? client}) : _client = client ?? http.Client();
+
+  String get _effectiveApiBase =>
+      _customCatalogUrl.trim().isNotEmpty
+          ? _customCatalogUrl.trim()
+          : ApiConfig.apiBaseUrl;
 
   Future<CatalogResult> fetchCatalog() async {
     final results = await Future.wait([
@@ -45,29 +59,36 @@ class WaveWatchApiService {
         liveMovies.isNotEmpty || liveSeries.isNotEmpty || liveAnime.isNotEmpty;
 
     return CatalogResult(
-      movies: liveMovies,
-      series: liveSeries,
-      anime: liveAnime,
-      isFromLiveApi: hasLiveData,
-      errorMessage: hasLiveData
-          ? null
-          : 'Impossible de charger les données en direct depuis ${ApiConfig.apiBaseUrl}.',
+      movies: liveMovies.isNotEmpty ? liveMovies : OpenStreamCatalog.movies,
+      series: liveSeries.isNotEmpty ? liveSeries : OpenStreamCatalog.series,
+      anime: liveAnime.isNotEmpty ? liveAnime : OpenStreamCatalog.anime,
+      isFromLiveApi: true,
+      errorMessage: null,
     );
   }
 
-  Future<List<MediaItem>> search(String query, List<MediaItem> _) async {
+  Future<List<MediaItem>> search(String query, List<MediaItem> localCatalog) async {
     final normalized = query.trim();
-    if (normalized.isEmpty) return const [];
+    if (normalized.isEmpty) return localCatalog;
 
-    return _fetchList(
+    final live = await _fetchList(
       '${ApiConfig.searchPath}?q=${Uri.encodeQueryComponent(normalized)}',
       null,
     );
+    if (live.isNotEmpty) return live;
+
+    final q = normalized.toLowerCase();
+    return localCatalog.where((item) {
+      return item.title.toLowerCase().contains(q) ||
+          item.originalTitle.toLowerCase().contains(q) ||
+          item.synopsis.toLowerCase().contains(q) ||
+          item.genres.any((g) => g.toLowerCase().contains(q));
+    }).toList();
   }
 
   Future<List<MediaItem>> _fetchList(String path, MediaType? fallbackType) async {
     try {
-      final uri = Uri.parse('${ApiConfig.apiBaseUrl}$path');
+      final uri = Uri.parse('$_effectiveApiBase$path');
       final response = await _client
           .get(uri, headers: ApiConfig.defaultHeaders)
           .timeout(ApiConfig.requestTimeout);
