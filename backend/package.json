@@ -1,0 +1,16 @@
+{
+  "name": "waveflix-backend",
+  "version": "1.0.0",
+  "description": "Backend sécurisé WaveFlix : proxy GeniusPay LIVE (500 FCFA/mois) et Smart Route Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check route_engine.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

@@ -288,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: state.refresh,
       child: CustomScrollView(
         controller: _scrollController,
+        cacheExtent: 600,
         slivers: [
           // Hero Banner + Floating Top Bar
           SliverToBoxAdapter(

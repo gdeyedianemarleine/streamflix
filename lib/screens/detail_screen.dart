@@ -211,6 +211,8 @@ class _DetailScreenState extends State<DetailScreen> {
                   CachedNetworkImage(
                     imageUrl: item.backdropUrl,
                     fit: BoxFit.cover,
+                    memCacheWidth: 1080,
+                    fadeInDuration: const Duration(milliseconds: 200),
                     placeholder: (_, __) => Container(color: AppTheme.surface),
                     errorWidget: (_, __, ___) =>
                         Container(color: AppTheme.surfaceElevated),

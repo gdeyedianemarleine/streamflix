@@ -111,6 +111,8 @@ class _HeroBannerState extends State<HeroBanner> {
                       imageUrl: item.backdropUrl,
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,
+                      memCacheWidth: 1080,
+                      fadeInDuration: const Duration(milliseconds: 220),
                       placeholder: (_, __) => Container(color: AppTheme.surface),
                       errorWidget: (_, __, ___) => Container(
                         decoration: const BoxDecoration(

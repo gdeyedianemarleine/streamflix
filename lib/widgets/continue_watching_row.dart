@@ -81,6 +81,8 @@ class _ContinueCard extends StatelessWidget {
               CachedNetworkImage(
                 imageUrl: item.backdropUrl,
                 fit: BoxFit.cover,
+                memCacheWidth: 520,
+                fadeInDuration: const Duration(milliseconds: 180),
                 placeholder: (_, __) => Container(color: AppTheme.surface),
                 errorWidget: (_, __, ___) => Container(color: AppTheme.surfaceElevated),
               ),

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../core/config/api_config.dart';
 import '../models/media_item.dart';
 import 'open_stream_catalog.dart';
+import 'smart_route_engine.dart';
 
 class CatalogResult {
   final List<MediaItem> movies;
@@ -36,8 +38,13 @@ class WaveWatchApiService {
   );
 
   final http.Client _client;
+  final SmartRouteEngine _routeEngine;
 
-  WaveWatchApiService({http.Client? client}) : _client = client ?? http.Client();
+  WaveWatchApiService({
+    http.Client? client,
+    SmartRouteEngine? routeEngine,
+  })  : _client = client ?? http.Client(),
+        _routeEngine = routeEngine ?? SmartRouteEngine();
 
   String get _effectiveApiBase =>
       _customCatalogUrl.trim().isNotEmpty
@@ -45,18 +52,24 @@ class WaveWatchApiService {
           : ApiConfig.apiBaseUrl;
 
   Future<CatalogResult> fetchCatalog() async {
+    final bestRoute = await _routeEngine.selectBestRoute(
+      type: 'catalog',
+      fallbackUrls: [_effectiveApiBase],
+    );
+    final baseUrl =
+        (bestRoute != null && bestRoute.healthy && bestRoute.url.isNotEmpty)
+            ? bestRoute.url
+            : _effectiveApiBase;
+
     final results = await Future.wait([
-      _fetchList(ApiConfig.trendingMoviesPath, MediaType.movie),
-      _fetchList(ApiConfig.trendingSeriesPath, MediaType.series),
-      _fetchList(ApiConfig.popularAnimePath, MediaType.anime),
+      _fetchList(ApiConfig.trendingMoviesPath, MediaType.movie, baseUrl: baseUrl),
+      _fetchList(ApiConfig.trendingSeriesPath, MediaType.series, baseUrl: baseUrl),
+      _fetchList(ApiConfig.popularAnimePath, MediaType.anime, baseUrl: baseUrl),
     ]);
 
     final liveMovies = results[0];
     final liveSeries = results[1];
     final liveAnime = results[2];
-
-    final hasLiveData =
-        liveMovies.isNotEmpty || liveSeries.isNotEmpty || liveAnime.isNotEmpty;
 
     return CatalogResult(
       movies: liveMovies.isNotEmpty ? liveMovies : OpenStreamCatalog.movies,
@@ -86,14 +99,22 @@ class WaveWatchApiService {
     }).toList();
   }
 
-  Future<List<MediaItem>> _fetchList(String path, MediaType? fallbackType) async {
+  Future<List<MediaItem>> _fetchList(
+    String path,
+    MediaType? fallbackType, {
+    String? baseUrl,
+  }) async {
+    final targetBase = baseUrl ?? _effectiveApiBase;
     try {
-      final uri = Uri.parse('$_effectiveApiBase$path');
+      final uri = Uri.parse('$targetBase$path');
       final response = await _client
           .get(uri, headers: ApiConfig.defaultHeaders)
           .timeout(ApiConfig.requestTimeout);
 
-      if (response.statusCode != 200) return const [];
+      if (response.statusCode != 200) {
+        unawaited(_routeEngine.reportFailure(targetBase, type: 'catalog'));
+        return const [];
+      }
 
       final decoded = jsonDecode(response.body);
       final List<dynamic> rawItems;
@@ -118,6 +139,7 @@ class WaveWatchApiService {
   }
 
   void dispose() {
+    _routeEngine.dispose();
     _client.close();
   }
 }
