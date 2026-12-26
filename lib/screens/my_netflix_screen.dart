@@ -12,18 +12,81 @@ import '../providers/downloads_state.dart';
 import '../widgets/continue_watching_row.dart';
 import '../widgets/media_carousel.dart';
 import 'account_screen.dart';
+import 'actors_screen.dart';
+import 'auth_screen.dart';
+import 'calendar_screen.dart';
+import 'categories_screen.dart';
+import 'collections_screen.dart';
 import 'detail_screen.dart';
+import 'devices_screen.dart';
 import 'downloads_screen.dart';
+import 'games_screen.dart';
+import 'help_center_screen.dart';
+import 'live_watch_screen.dart';
 import 'my_list_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'profiles_screen.dart';
 import 'subscription_screen.dart';
+import 'watch_party_screen.dart';
 
 class MyNetflixScreen extends StatelessWidget {
   final VoidCallback? onOpenDownloads;
 
   const MyNetflixScreen({super.key, this.onOpenDownloads});
+
+  void _showExploreSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.filter_list_rounded, color: AppTheme.primaryRed),
+                title: const Text('Parcourir & Filtres'),
+                subtitle: const Text('Par genre, langue (VF/VOSTFR) et note'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CategoriesScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.collections_bookmark_rounded, color: AppTheme.accentPurple),
+                title: const Text('Collections & Sagas'),
+                subtitle: const Text('Marvel, Dune, Harry Potter, Shonen...'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CollectionsScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_search_rounded, color: AppTheme.gold),
+                title: const Text('Acteurs Tendance'),
+                subtitle: const Text('Découvrir les castings et filmographies'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ActorsScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   void _openDetail(BuildContext context, MediaItem item) {
     Navigator.of(context).push(
@@ -342,6 +405,114 @@ class MyNetflixScreen extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.groups_rounded,
+                    iconBg: const Color(0xFFE11D48),
+                    title: 'Watch Party',
+                    subtitle: 'Regarder ensemble avec chat en direct',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const WatchPartyScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.live_tv_rounded,
+                    iconBg: const Color(0xFFF59E0B),
+                    title: 'LiveWatch TV & Radio FM',
+                    subtitle: 'Chaînes en direct, guide EPG & stations FM',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const LiveWatchScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.calendar_month_rounded,
+                    iconBg: const Color(0xFF0EA5E9),
+                    title: 'Calendrier des sorties',
+                    subtitle: 'Films, séries et animes de la semaine',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const CalendarScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.sports_esports_rounded,
+                    iconBg: const Color(0xFF9333EA),
+                    title: 'Jeux & Rétrogaming',
+                    subtitle: 'Catalogue mobile & classiques rétro',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const GamesScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.explore_rounded,
+                    iconBg: const Color(0xFF14B8A6),
+                    title: 'Explorer : Genres, Acteurs & Sagas',
+                    subtitle: 'Parcourir par langue, collection ou casting',
+                    onTap: () => _showExploreSheet(context),
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.devices_rounded,
+                    iconBg: const Color(0xFF64748B),
+                    title: 'Appareils & Sécurité',
+                    subtitle: 'Appareils connectés, historique & transfert',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const DevicesScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.help_outline_rounded,
+                    iconBg: const Color(0xFF475569),
+                    title: 'Centre d\'aide & Support',
+                    subtitle: 'FAQ, DNS & VPN, DMCA, écrire au staff',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const HelpCenterScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  if (!account.isSignedIn) ...[
+                    const SizedBox(height: 10),
+                    _HubTile(
+                      icon: Icons.login_rounded,
+                      iconBg: AppTheme.primaryRed,
+                      title: 'Connexion / Inscription',
+                      subtitle: 'Synchroniser vos profils et abonnements',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AuthScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

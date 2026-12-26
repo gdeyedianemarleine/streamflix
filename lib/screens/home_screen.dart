@@ -17,11 +17,18 @@ import '../widgets/media_carousel.dart';
 import '../widgets/shimmer_loader.dart';
 import '../widgets/top_ten_carousel.dart';
 import '../widgets/trailer_preview_modal.dart';
+import 'actors_screen.dart';
+import 'calendar_screen.dart';
+import 'categories_screen.dart';
+import 'collections_screen.dart';
 import 'detail_screen.dart';
+import 'games_screen.dart';
+import 'live_watch_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'profiles_screen.dart';
 import 'search_screen.dart';
+import 'watch_party_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ValueChanged<MediaType>? onOpenCategory;
@@ -150,17 +157,6 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const SearchScreen()),
     );
-  }
-
-  void _scrollToLive() {
-    final targetContext = _liveKey.currentContext;
-    if (targetContext != null) {
-      Scrollable.ensureVisible(
-        targetContext,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 
   Future<void> _showLiveChannelDialog(
@@ -534,7 +530,85 @@ class _HomeScreenState extends State<HomeScreen> {
                     _QuickShortcutPill(
                       icon: Icons.live_tv_rounded,
                       label: 'LiveWatch',
-                      onTap: _scrollToLive,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const LiveWatchScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.groups_rounded,
+                      label: 'Watch Party',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const WatchPartyScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.calendar_month_rounded,
+                      label: 'Calendrier',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CalendarScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.collections_bookmark_rounded,
+                      label: 'Sagas',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CollectionsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.person_search_rounded,
+                      label: 'Acteurs',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ActorsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.sports_esports_rounded,
+                      label: 'Jeux',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const GamesScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _QuickShortcutPill(
+                      icon: Icons.filter_list_rounded,
+                      label: 'Filtres',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CategoriesScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -666,6 +740,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 .titleLarge
                                 ?.copyWith(fontSize: 19),
                           ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const LiveWatchScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text('TV & Radio FM'),
                         ),
                       ],
                     ),

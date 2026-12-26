@@ -5,6 +5,8 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/responsive.dart';
 import '../models/user_profile.dart';
 import '../providers/account_state.dart';
+import 'devices_screen.dart';
+import 'help_center_screen.dart';
 import 'profiles_screen.dart';
 import 'subscription_screen.dart';
 
@@ -403,70 +405,52 @@ class AccountScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const Divider(color: AppTheme.divider),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.devices_rounded),
+                      title: const Text('Appareils & Transfert de profil'),
+                      subtitle: const Text(
+                        'Gérer les sessions actives et l’historique',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const DevicesScreen(),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // Help / FAQ
-                const _SectionCard(
-                  title: 'Aide & FAQ',
+                _SectionCard(
+                  title: 'Aide & Support',
                   children: [
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(
-                        'Puis-je changer de forfait à tout moment ?',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Oui, vous pouvez passer à un forfait supérieur, inférieur ou annuler à tout moment depuis la page Abonnement.',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.support_agent_rounded),
+                      title: const Text('Centre d’aide, DNS & VPN, DMCA'),
+                      subtitle: const Text(
+                        'FAQ filtrable & formulaire Écrire au staff',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
                         ),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(
-                        'Comment protéger un profil par code PIN ?',
-                        style: TextStyle(fontSize: 14),
                       ),
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Ouvrez « Gérer les profils », touchez le mode Gérer puis activez « Verrouiller par code PIN » avec 4 chiffres.',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const HelpCenterScreen(),
                         ),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(
-                        'Le paiement est-il réel dans cette version ?',
-                        style: TextStyle(fontSize: 14),
                       ),
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'Non, la facturation est entièrement simulée en local pour la démonstration.',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
