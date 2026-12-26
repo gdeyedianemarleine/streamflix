@@ -4,6 +4,7 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/responsive.dart';
 import '../models/subscription_plan.dart';
 import '../providers/account_state.dart';
+import 'phone_otp_screen.dart';
 import 'subscription_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -495,6 +496,38 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PhoneOtpScreen(
+                          onAuthenticated: widget.onAuthenticated,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.phone_android_rounded, size: 16),
+                  label: const Text('Téléphone / OTP'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PhoneOtpScreen(
+                          isPasswordReset: true,
+                          onAuthenticated: widget.onAuthenticated,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Mot de passe oublié ?'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
             const Text(
               'Un compte réel est requis pour accéder à WaveFlix.',
               textAlign: TextAlign.center,

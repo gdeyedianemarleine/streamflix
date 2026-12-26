@@ -8,6 +8,7 @@ import 'providers/app_state.dart';
 import 'providers/audio_state.dart';
 import 'providers/cast_state.dart';
 import 'providers/downloads_state.dart';
+import 'providers/locale_state.dart';
 import 'providers/theme_state.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
@@ -39,6 +40,7 @@ class WaveFlixApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DownloadsState()..init()),
         ChangeNotifierProvider(create: (_) => CastState()),
         ChangeNotifierProvider(create: (_) => ThemeState()..init()),
+        ChangeNotifierProvider(create: (_) => LocaleState()..init()),
         ChangeNotifierProvider(create: (_) => AudioState()),
       ],
       child: Builder(

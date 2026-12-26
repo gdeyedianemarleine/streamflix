@@ -10,12 +10,14 @@ import '../models/user_profile.dart';
 import '../providers/account_state.dart';
 import '../providers/app_state.dart';
 import '../providers/downloads_state.dart';
+import '../providers/locale_state.dart';
 import '../providers/theme_state.dart';
 import 'account_screen.dart';
 import 'actors_screen.dart';
 import 'admin_screen.dart';
 import 'audio_screen.dart';
 import 'auth_screen.dart';
+import 'auth_security_screen.dart';
 import 'calendar_screen.dart';
 import 'cast_screen.dart';
 import 'categories_screen.dart';
@@ -27,11 +29,13 @@ import 'downloads_screen.dart';
 import 'games_screen.dart';
 import 'help_center_screen.dart';
 import 'live_watch_screen.dart';
+import 'moderation_screen.dart';
 import 'my_list_screen.dart';
 import 'network_settings_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'profiles_screen.dart';
+import 'rentals_screen.dart';
 import 'stats_screen.dart';
 import 'subscription_screen.dart';
 import 'watch_party_screen.dart';
@@ -192,6 +196,7 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
     final account = context.watch<AccountState>();
     final downloads = context.watch<DownloadsState>();
     final themeState = context.watch<ThemeState>();
+    final localeState = context.watch<LocaleState>();
     final profile = account.activeProfile;
     final plan = account.currentPlan;
     final hPad = Responsive.horizontalPadding(context);
@@ -278,6 +283,13 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
         label: 'Audio',
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const AudioScreen()),
+        ),
+      ),
+      _HighlightItem(
+        icon: Icons.shopping_bag_rounded,
+        label: 'VOD',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RentalsScreen()),
         ),
       ),
       _HighlightItem(
@@ -565,7 +577,7 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
             ListView(
               padding: EdgeInsets.all(hPad),
               children: [
-                if (account.isSuperAdmin)
+                if (account.isSuperAdmin) ...[
                   _SettingsRow(
                     icon: Icons.admin_panel_settings_rounded,
                     title: 'Panneau Super Admin',
@@ -574,6 +586,41 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
                       MaterialPageRoute(builder: (_) => const AdminScreen()),
                     ),
                   ),
+                  _SettingsRow(
+                    icon: Icons.gavel_rounded,
+                    title: 'Modération, Licences & Audit',
+                    subtitle: 'Signalements, partenaires & journal d\'audit',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ModerationScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+                _SettingsRow(
+                  icon: Icons.shopping_bag_rounded,
+                  title: 'Locations & Achats VOD',
+                  subtitle: 'Locations 48h, achats & Mobile Money',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RentalsScreen()),
+                  ),
+                ),
+                _SettingsRow(
+                  icon: Icons.verified_user_rounded,
+                  title: 'Sécurité, 2FA & Confidentialité',
+                  subtitle: 'Double authentification, consentements IA & RGPD',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AuthSecurityScreen(),
+                    ),
+                  ),
+                ),
+                _SettingsRow(
+                  icon: Icons.language_rounded,
+                  title: 'Langue : ${localeState.isFrench ? 'Français (FR)' : 'English (EN)'}',
+                  subtitle: 'Changer la langue de l\'interface',
+                  onTap: localeState.toggleLanguage,
+                ),
                 _SettingsRow(
                   icon: themeState.isDark
                       ? Icons.light_mode_rounded

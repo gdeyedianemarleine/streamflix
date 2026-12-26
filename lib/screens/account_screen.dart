@@ -5,10 +5,13 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/responsive.dart';
 import '../models/user_profile.dart';
 import '../providers/account_state.dart';
+import '../providers/locale_state.dart';
+import 'auth_security_screen.dart';
 import 'devices_screen.dart';
 import 'help_center_screen.dart';
 import 'network_settings_screen.dart';
 import 'profiles_screen.dart';
+import 'rentals_screen.dart';
 import 'subscription_screen.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -445,6 +448,66 @@ class AccountScreen extends StatelessWidget {
                           builder: (_) => const DevicesScreen(),
                         ),
                       ),
+                    ),
+                    const Divider(color: AppTheme.divider),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.verified_user_rounded),
+                      title: const Text('Sécurité, 2FA & Confidentialité'),
+                      subtitle: const Text(
+                        '2FA, historique de connexion, consentements & RGPD',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AuthSecurityScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(color: AppTheme.divider),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.shopping_bag_rounded),
+                      title: const Text('Mes Locations & Achats VOD'),
+                      subtitle: const Text(
+                        'Orange Money, MTN MoMo, Wave, Visa/Mastercard',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const RentalsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(color: AppTheme.divider),
+                    Builder(
+                      builder: (ctx) {
+                        final locale = ctx.watch<LocaleState>();
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.language_rounded),
+                          title: const Text('Langue de l’interface'),
+                          subtitle: Text(
+                            locale.isFrench ? 'Français (FR)' : 'English (EN)',
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.swap_horiz_rounded),
+                          onTap: locale.toggleLanguage,
+                        );
+                      },
                     ),
                   ],
                 ),
