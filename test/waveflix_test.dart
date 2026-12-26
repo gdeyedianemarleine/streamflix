@@ -5,6 +5,8 @@ import 'package:waveflix/models/media_item.dart';
 import 'package:waveflix/models/subscription_plan.dart';
 import 'package:waveflix/models/user_profile.dart';
 import 'package:waveflix/providers/account_state.dart';
+import 'package:waveflix/services/geniuspay_service.dart';
+import 'package:waveflix/services/open_stream_catalog.dart';
 
 void main() {
   group('MediaItem', () {
@@ -217,6 +219,36 @@ void main() {
       expect(account.verifyPin(lockedProfile, ' 2580 '), isTrue);
       expect(account.verifyPin(lockedProfile, '0000'), isFalse);
       expect(account.verifyPin(lockedProfile, ''), isFalse);
+    });
+  });
+
+  group('Super Admin & OpenStreamCatalog & GeniusPay', () {
+    test('superAdminEmail is strictly lebest2ondon@gmail.com', () {
+      expect(AccountState.superAdminEmail, 'lebest2ondon@gmail.com');
+      final account = AccountState();
+      expect(account.isSuperAdmin, isFalse);
+    });
+
+    test('OpenStreamCatalog items all provide direct HTTPS MP4 streams', () {
+      expect(OpenStreamCatalog.all, isNotEmpty);
+      for (final item in OpenStreamCatalog.all) {
+        expect(item.hasDirectStream, isTrue);
+        expect(item.directStreamUrl!.startsWith('https://'), isTrue);
+        expect(item.directStreamUrl!.endsWith('.mp4'), isTrue);
+      }
+    });
+
+    test('GeniusPayCheckoutSession.fromJson parses nested data payload', () {
+      final session = GeniusPayCheckoutSession.fromJson({
+        'data': {
+          'reference': 'WF-TEST-500',
+          'payment_url': 'https://geniuspay.ci/checkout/abc',
+          'status': 'pending',
+        },
+      });
+      expect(session.reference, 'WF-TEST-500');
+      expect(session.checkoutUrl, 'https://geniuspay.ci/checkout/abc');
+      expect(session.status, 'pending');
     });
   });
 }
