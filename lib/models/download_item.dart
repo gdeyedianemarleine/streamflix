@@ -30,6 +30,10 @@ class DownloadItem {
   final int? season;
   final int? episode;
   final String? episodeTitle;
+  final String? localFilePath;
+  final String? streamUrl;
+  final int receivedBytes;
+  final int totalBytes;
 
   const DownloadItem({
     required this.mediaId,
@@ -43,7 +47,13 @@ class DownloadItem {
     this.season,
     this.episode,
     this.episodeTitle,
+    this.localFilePath,
+    this.streamUrl,
+    this.receivedBytes = 0,
+    this.totalBytes = 0,
   });
+
+  bool get hasLocalFile => localFilePath != null && localFilePath!.isNotEmpty;
 
   bool get isEpisode => season != null && episode != null;
 
@@ -69,6 +79,10 @@ class DownloadItem {
     int? season,
     int? episode,
     String? episodeTitle,
+    String? localFilePath,
+    String? streamUrl,
+    int? receivedBytes,
+    int? totalBytes,
   }) {
     return DownloadItem(
       mediaId: mediaId ?? this.mediaId,
@@ -82,6 +96,10 @@ class DownloadItem {
       season: season ?? this.season,
       episode: episode ?? this.episode,
       episodeTitle: episodeTitle ?? this.episodeTitle,
+      localFilePath: localFilePath ?? this.localFilePath,
+      streamUrl: streamUrl ?? this.streamUrl,
+      receivedBytes: receivedBytes ?? this.receivedBytes,
+      totalBytes: totalBytes ?? this.totalBytes,
     );
   }
 
@@ -97,6 +115,10 @@ class DownloadItem {
         'season': season,
         'episode': episode,
         'episodeTitle': episodeTitle,
+        'localFilePath': localFilePath,
+        'streamUrl': streamUrl,
+        'receivedBytes': receivedBytes,
+        'totalBytes': totalBytes,
       };
 
   factory DownloadItem.fromJson(Map<String, dynamic> json) {
@@ -120,6 +142,12 @@ class DownloadItem {
       season: (json['season'] is num) ? (json['season'] as num).toInt() : null,
       episode: (json['episode'] is num) ? (json['episode'] as num).toInt() : null,
       episodeTitle: json['episodeTitle']?.toString(),
+      localFilePath: json['localFilePath']?.toString(),
+      streamUrl: json['streamUrl']?.toString(),
+      receivedBytes:
+          (json['receivedBytes'] is num) ? (json['receivedBytes'] as num).toInt() : 0,
+      totalBytes:
+          (json['totalBytes'] is num) ? (json['totalBytes'] as num).toInt() : 0,
     );
   }
 }

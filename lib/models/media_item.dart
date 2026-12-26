@@ -47,6 +47,7 @@ class MediaItem {
   final int seasonCount;
   final bool isFeatured;
   final double watchProgress; // 0.0 -> 1.0
+  final String? directStreamUrl; // Flux direct autorisé (.mp4 / .m3u8)
 
   const MediaItem({
     required this.id,
@@ -66,7 +67,11 @@ class MediaItem {
     this.seasonCount = 1,
     this.isFeatured = false,
     this.watchProgress = 0.0,
+    this.directStreamUrl,
   });
+
+  bool get hasDirectStream =>
+      directStreamUrl != null && directStreamUrl!.trim().isNotEmpty;
 
   String embedUrl({int season = 1, int episode = 1}) {
     if (type == MediaType.movie) {
@@ -89,6 +94,7 @@ class MediaItem {
   MediaItem copyWith({
     double? watchProgress,
     List<EpisodeItem>? episodes,
+    String? directStreamUrl,
   }) {
     return MediaItem(
       id: id,
@@ -108,6 +114,7 @@ class MediaItem {
       seasonCount: seasonCount,
       isFeatured: isFeatured,
       watchProgress: watchProgress ?? this.watchProgress,
+      directStreamUrl: directStreamUrl ?? this.directStreamUrl,
     );
   }
 
@@ -165,6 +172,13 @@ class MediaItem {
     final rawId = json['tmdb_id'] ?? json['tmdbId'] ?? json['id'] ?? '0';
     final seasons = (json['number_of_seasons'] ?? json['seasons_count'] ?? 1);
 
+    final rawStream = json['stream_url'] ??
+        json['direct_url'] ??
+        json['hls_url'] ??
+        json['mp4_url'] ??
+        json['video_url'];
+    final resolvedStream = rawStream?.toString().trim();
+
     return MediaItem(
       id: rawId.toString(),
       title: (json['title'] ?? json['name'] ?? 'Sans titre').toString(),
@@ -186,6 +200,8 @@ class MediaItem {
       watchProgress: (json['watch_progress'] is num)
           ? (json['watch_progress'] as num).toDouble().clamp(0.0, 1.0)
           : 0.0,
+      directStreamUrl:
+          (resolvedStream != null && resolvedStream.isNotEmpty) ? resolvedStream : null,
     );
   }
 
@@ -206,5 +222,6 @@ class MediaItem {
         'season_count': seasonCount,
         'featured': isFeatured,
         'watch_progress': watchProgress,
+        'stream_url': directStreamUrl,
       };
 }

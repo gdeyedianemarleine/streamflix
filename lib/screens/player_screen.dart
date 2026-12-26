@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/theme/app_theme.dart';
@@ -10,12 +14,14 @@ class PlayerScreen extends StatefulWidget {
   final MediaItem item;
   final int season;
   final int episode;
+  final String? localFilePath;
 
   const PlayerScreen({
     super.key,
     required this.item,
     this.season = 1,
     this.episode = 1,
+    this.localFilePath,
   });
 
   @override
@@ -23,35 +29,52 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final WebViewController _controller;
-  late int _season;
-  late int _episode;
-
-  bool _isLoading = true;
-  bool _hasError = false;
-  bool _useFullPage = false;
-  bool _hudVisible = true;
-  bool _isLocked = false;
-
-  double _playbackSpeed = 1.0;
-  String _selectedAudio = 'Français (VF)';
-  String _selectedSubtitle = 'Français';
-
-  static const List<double> _speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
-  static const List<String> _audioTracks = [
+  static const List<double> _speedOptions = [0.75, 1.0, 1.25, 1.5, 2.0];
+  static const List<String> _audioOptions = [
     'Français (VF)',
     'VOSTFR',
     'Anglais',
   ];
-  static const List<String> _subtitleTracks = [
+  static const List<String> _subtitleOptions = [
     'Désactivé',
     'Français',
     'Anglais',
   ];
+  static const List<String> _allowedHosts = [
+    'wavewatch.bond',
+    'wwembed.wavewatch.bond',
+  ];
 
-  String get _currentUrl => _useFullPage
-      ? widget.item.sourcePageUrl()
-      : widget.item.embedUrl(season: _season, episode: _episode);
+  VideoPlayerController? _videoController;
+  WebViewController? _webController;
+
+  bool _isNativeMode = false;
+  bool _isLoading = true;
+  bool _hasError = false;
+  bool _showHud = true;
+  bool _isLocked = false;
+  bool _showSkipIntro = true;
+  bool _isMuted = false;
+
+  int _blockedRedirects = 0;
+  double _playbackSpeed = 1.0;
+  String _selectedAudio = 'Français (VF)';
+  String _selectedSubtitle = 'Français';
+  Timer? _hudTimer;
+
+  late int _season;
+  late int _episode;
+
+  String get _embedUrl =>
+      widget.item.embedUrl(season: _season, episode: _episode);
+
+  bool get _hasNextEpisode {
+    if (widget.item.type == MediaType.movie) return false;
+    if (widget.item.episodes.isNotEmpty) {
+      return _episode < widget.item.episodes.length;
+    }
+    return _episode < 12;
+  }
 
   @override
   void initState() {
@@ -63,15 +86,88 @@ class _PlayerScreenState extends State<PlayerScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    _initController();
+    _initPlayer();
+    _scheduleHideHud();
   }
 
-  void _initController() {
-    _controller = WebViewController()
+  void _initPlayer() {
+    final localPath = widget.localFilePath;
+    if (localPath != null &&
+        localPath.isNotEmpty &&
+        !kIsWeb &&
+        File(localPath).existsSync()) {
+      _isNativeMode = true;
+      _initNativeController(VideoPlayerController.file(File(localPath)));
+      return;
+    }
+
+    if (widget.item.hasDirectStream) {
+      _isNativeMode = true;
+      _initNativeController(
+        VideoPlayerController.networkUrl(
+          Uri.parse(widget.item.directStreamUrl!.trim()),
+        ),
+      );
+      return;
+    }
+
+    _isNativeMode = false;
+    _initContainedWebView();
+  }
+
+  Future<void> _initNativeController(VideoPlayerController controller) async {
+    await _videoController?.dispose();
+    _videoController = controller;
+    setState(() {
+      _isLoading = true;
+      _hasError = false;
+    });
+
+    try {
+      await controller.initialize();
+      await controller.setPlaybackSpeed(_playbackSpeed);
+      await controller.setVolume(_isMuted ? 0.0 : 1.0);
+      await controller.play();
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      controller.addListener(_onVideoTick);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _hasError = true;
+      });
+    }
+  }
+
+  void _onVideoTick() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  bool _isAllowedHost(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+    if (uri.scheme != 'https' && uri.scheme != 'http') return false;
+    final host = uri.host.toLowerCase();
+    return _allowedHosts.any((allowed) => host == allowed || host.endsWith('.$allowed'));
+  }
+
+  void _initContainedWebView() {
+    _webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            if (_isAllowedHost(request.url)) {
+              return NavigationDecision.navigate;
+            }
+            if (mounted) {
+              setState(() => _blockedRedirects++);
+            }
+            return NavigationDecision.prevent;
+          },
           onPageStarted: (_) {
             if (!mounted) return;
             setState(() {
@@ -83,63 +179,113 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (!mounted) return;
             setState(() => _isLoading = false);
           },
-          onWebResourceError: (_) {
+          onWebResourceError: (error) {
             if (!mounted) return;
-            setState(() {
-              _isLoading = false;
-              _hasError = true;
-            });
+            if (error.isForMainFrame == true) {
+              setState(() {
+                _isLoading = false;
+                _hasError = true;
+              });
+            }
           },
         ),
       )
-      ..loadRequest(Uri.parse(_currentUrl));
+      ..loadRequest(Uri.parse(_embedUrl));
   }
 
-  void _reload({bool fullPage = false}) {
+  void _scheduleHideHud() {
+    _hudTimer?.cancel();
+    if (_isLocked) return;
+    _hudTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted && !_isLocked && !_hasError && !_isLoading) {
+        setState(() => _showHud = false);
+      }
+    });
+  }
+
+  void _toggleHud() {
+    setState(() => _showHud = !_showHud);
+    if (_showHud) _scheduleHideHud();
+  }
+
+  void _toggleLock() {
     setState(() {
-      _useFullPage = fullPage;
+      _isLocked = !_isLocked;
+      _showHud = true;
+    });
+    if (!_isLocked) _scheduleHideHud();
+  }
+
+  void _retry() {
+    setState(() {
       _isLoading = true;
       _hasError = false;
     });
-    _controller.loadRequest(Uri.parse(_currentUrl));
+    if (_isNativeMode) {
+      _initPlayer();
+    } else {
+      _webController?.loadRequest(Uri.parse(_embedUrl));
+    }
   }
 
-  Future<void> _openInBrowser() async {
-    final uri = Uri.parse(widget.item.sourcePageUrl());
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
+  void _playNextEpisode() {
+    if (!_hasNextEpisode) return;
+    setState(() {
+      _episode += 1;
+      _showSkipIntro = true;
+      _isLoading = true;
+      _hasError = false;
+    });
+    if (_isNativeMode) {
+      _videoController?.seekTo(Duration.zero);
+      _videoController?.play();
+      setState(() => _isLoading = false);
+    } else {
+      _webController?.loadRequest(Uri.parse(_embedUrl));
+    }
+    _scheduleHideHud();
+  }
+
+  void _skipIntro() {
+    setState(() => _showSkipIntro = false);
+    final ctrl = _videoController;
+    if (_isNativeMode && ctrl != null && ctrl.value.isInitialized) {
+      final target = ctrl.value.position + const Duration(seconds: 85);
+      final max = ctrl.value.duration;
+      ctrl.seekTo(target < max ? target : max);
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Impossible d\'ouvrir le navigateur externe.'),
-        ),
+        const SnackBar(content: Text('Intro ignorée.')),
       );
     }
   }
 
-  void _nextEpisode() {
-    setState(() {
-      _episode += 1;
-      _isLoading = true;
-      _hasError = false;
-    });
-    _controller.loadRequest(Uri.parse(_currentUrl));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Chargement : Saison $_season • Épisode $_episode'),
-      ),
-    );
+  void _seekRelative(int seconds) {
+    final ctrl = _videoController;
+    if (!_isNativeMode || ctrl == null || !ctrl.value.isInitialized) return;
+    final target = ctrl.value.position + Duration(seconds: seconds);
+    final clamped = target < Duration.zero
+        ? Duration.zero
+        : (target > ctrl.value.duration ? ctrl.value.duration : target);
+    ctrl.seekTo(clamped);
+    _scheduleHideHud();
   }
 
-  void _skipIntro() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Intro passée (+1:30).'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+  Future<void> _setSpeed(double speed) async {
+    setState(() => _playbackSpeed = speed);
+    if (_isNativeMode) {
+      await _videoController?.setPlaybackSpeed(speed);
+    }
   }
 
-  void _showSpeedSheet() {
+  Future<void> _toggleMute() async {
+    setState(() => _isMuted = !_isMuted);
+    if (_isNativeMode) {
+      await _videoController?.setVolume(_isMuted ? 0.0 : 1.0);
+    }
+  }
+
+  void _showSpeedPicker() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.surface,
@@ -147,66 +293,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  'Vitesse de lecture',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Vitesse de lecture',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 8),
-              ..._speeds.map(
-                (speed) {
-                  final selected = speed == _playbackSpeed;
-                  final label = speed == 1.0 ? '1x (Normale)' : '${speed}x';
-                  return ListTile(
-                    title: Text(
-                      label,
-                      style: TextStyle(
-                        color: selected
-                            ? AppTheme.primaryRed
-                            : AppTheme.textPrimary,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                    trailing: selected
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: AppTheme.primaryRed,
-                          )
-                        : null,
-                    onTap: () {
-                      setState(() => _playbackSpeed = speed);
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Vitesse réglée sur $label'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                  );
+            ),
+            ..._speedOptions.map(
+              (speed) => ListTile(
+                title: Text('${speed}x${speed == 1.0 ? ' (Normal)' : ''}'),
+                trailing: speed == _playbackSpeed
+                    ? const Icon(Icons.check_rounded, color: AppTheme.primaryRed)
+                    : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _setSpeed(speed);
                 },
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
       ),
     );
   }
 
-  void _showAudioSubtitlesSheet() {
+  void _showAudioSubtitlesPicker() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.surface,
@@ -214,7 +330,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => SafeArea(
+        builder: (context, setModalState) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: Column(
@@ -222,88 +338,60 @@ class _PlayerScreenState extends State<PlayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Audio et sous-titres',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  'Audio & Sous-titres',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 const Text(
                   'Audio',
                   style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _audioTracks.map((track) {
-                    final selected = track == _selectedAudio;
+                  children: _audioOptions.map((audio) {
+                    final selected = audio == _selectedAudio;
                     return ChoiceChip(
-                      label: Text(track),
+                      label: Text(audio),
                       selected: selected,
                       selectedColor: AppTheme.primaryRed,
-                      backgroundColor: AppTheme.surfaceElevated,
-                      labelStyle: TextStyle(
-                        color:
-                            selected ? Colors.white : AppTheme.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
                       onSelected: (_) {
-                        setState(() => _selectedAudio = track);
-                        setSheetState(() {});
+                        setState(() => _selectedAudio = audio);
+                        setModalState(() {});
                       },
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 const Text(
                   'Sous-titres',
                   style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _subtitleTracks.map((sub) {
+                  children: _subtitleOptions.map((sub) {
                     final selected = sub == _selectedSubtitle;
                     return ChoiceChip(
                       label: Text(sub),
                       selected: selected,
                       selectedColor: AppTheme.primaryRed,
-                      backgroundColor: AppTheme.surfaceElevated,
-                      labelStyle: TextStyle(
-                        color:
-                            selected ? Colors.white : AppTheme.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
                       onSelected: (_) {
                         setState(() => _selectedSubtitle = sub);
-                        setSheetState(() {});
+                        setModalState(() {});
                       },
                     );
                   }).toList(),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryRed,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Appliquer'),
-                  ),
                 ),
               ],
             ),
@@ -313,41 +401,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  void _showCastDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.cast_rounded, color: AppTheme.primaryRed),
-            SizedBox(width: 10),
-            Text('Caster sur un écran'),
-          ],
-        ),
-        content: const Text(
-          'Recherche d\'appareils Chromecast et AirPlay sur votre réseau Wi-Fi...\n\nLa diffusion native sera activée prochainement. En attendant, vous pouvez utiliser la recopie d\'écran de votre appareil.',
-          style: TextStyle(color: AppTheme.textSecondary, height: 1.45),
-        ),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primaryRed,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Compris'),
-          ),
-        ],
-      ),
-    );
+  String _formatDuration(Duration d) {
+    final hours = d.inHours;
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) return '$hours:$minutes:$seconds';
+    return '$minutes:$seconds';
   }
 
   @override
   void dispose() {
+    _hudTimer?.cancel();
+    _videoController?.removeListener(_onVideoTick);
+    _videoController?.dispose();
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
   }
@@ -355,15 +421,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final subtitle = widget.item.type == MediaType.movie
-        ? 'Lecture • ${widget.item.quality}'
+        ? (_isNativeMode ? 'Lecteur intégré • Sans pub' : 'Lecture protégée • Anti-redirection')
         : 'Saison $_season • Épisode $_episode';
+
+    final ctrl = _videoController;
+    final isPlaying = ctrl?.value.isPlaying ?? false;
+    final position = ctrl?.value.position ?? Duration.zero;
+    final duration = ctrl?.value.duration ?? Duration.zero;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: WebViewWidget(controller: _controller),
+          // Player surface
+          GestureDetector(
+            onTap: _toggleHud,
+            behavior: HitTestBehavior.opaque,
+            child: _isNativeMode
+                ? Center(
+                    child: ctrl != null && ctrl.value.isInitialized
+                        ? AspectRatio(
+                            aspectRatio: ctrl.value.aspectRatio,
+                            child: VideoPlayer(ctrl),
+                          )
+                        : const SizedBox.shrink(),
+                  )
+                : (_webController != null
+                    ? WebViewWidget(controller: _webController!)
+                    : const SizedBox.shrink()),
           ),
 
           // Loading indicator
@@ -375,15 +461,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   CircularProgressIndicator(color: AppTheme.primaryRed),
                   SizedBox(height: 14),
                   Text(
-                    'Chargement du lecteur WaveWatch...',
-                    style:
-                        TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                    'Chargement du lecteur intégré...',
+                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
                   ),
                 ],
               ),
             ),
 
-          // Error overlay
+          // Error view (in-app only, zero external browser redirects)
           if (_hasError)
             Container(
               color: Colors.black.withValues(alpha: 0.92),
@@ -399,7 +484,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     const SizedBox(height: 14),
                     const Text(
-                      'Impossible de charger ce lecteur',
+                      'Flux temporairement indisponible',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -408,21 +493,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Vous pouvez réessayer, charger la page complète WaveWatch ou ouvrir le flux dans votre navigateur.',
+                      'Aucune redirection externe n\'est autorisée. Vérifiez votre connexion ou réessayez la lecture intégrée.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13.5,
-                      ),
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13.5),
                     ),
                     const SizedBox(height: 20),
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.center,
+                      spacing: 12,
                       children: [
                         FilledButton.icon(
-                          onPressed: () => _reload(fullPage: false),
+                          onPressed: _retry,
                           style: FilledButton.styleFrom(
                             backgroundColor: AppTheme.primaryRed,
                           ),
@@ -430,12 +510,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           label: const Text('Réessayer'),
                         ),
                         OutlinedButton.icon(
-                          onPressed: _openInBrowser,
+                          onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
                           ),
-                          icon: const Icon(Icons.open_in_new_rounded),
-                          label: const Text('Navigateur'),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          label: const Text('Retour'),
                         ),
                       ],
                     ),
@@ -445,276 +525,270 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
 
           // Top HUD bar
-          if (_hudVisible && !_isLocked)
+          if (_showHud && !_hasError)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  8,
+                  MediaQuery.paddingOf(context).top + 6,
+                  12,
+                  14,
+                ),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xD9000000), Colors.transparent],
+                    colors: [Color(0xDD000000), Colors.transparent],
                   ),
                 ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Retour',
-                          color: Colors.white,
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                widget.item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                subtitle,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Caster',
-                          color: Colors.white,
-                          onPressed: _showCastDialog,
-                          icon: const Icon(Icons.cast_rounded),
-                        ),
-                        IconButton(
-                          tooltip: _useFullPage
-                              ? 'Lecteur intégré'
-                              : 'Ouvrir la page WaveWatch',
-                          color: Colors.white,
-                          onPressed: () => _reload(fullPage: !_useFullPage),
-                          icon: Icon(
-                            _useFullPage
-                                ? Icons.play_circle_outline_rounded
-                                : Icons.web_rounded,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Ouvrir dans le navigateur',
-                          color: Colors.white,
-                          onPressed: _openInBrowser,
-                          icon: const Icon(Icons.open_in_new_rounded),
-                        ),
-                      ],
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     ),
-                  ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_blockedRedirects > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.success.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppTheme.success.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.shield_rounded,
+                              color: AppTheme.success,
+                              size: 13,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '$_blockedRedirects bloquée${_blockedRedirects > 1 ? 's' : ''}',
+                              style: const TextStyle(
+                                color: AppTheme.success,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: _isLocked ? 'Déverrouiller' : 'Verrouiller l\'écran',
+                      onPressed: _toggleLock,
+                      icon: Icon(
+                        _isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                        color: _isLocked ? AppTheme.primaryRed : Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
 
-          // "Passer l'intro" pill (above bottom HUD)
-          if (_hudVisible && !_isLocked && !_hasError)
+          // Center native transport controls
+          if (_showHud && !_isLocked && !_hasError && _isNativeMode && !_isLoading)
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      padding: const EdgeInsets.all(14),
+                    ),
+                    onPressed: () => _seekRelative(-10),
+                    icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
+                  ),
+                  const SizedBox(width: 24),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppTheme.primaryRed,
+                      padding: const EdgeInsets.all(18),
+                    ),
+                    onPressed: () {
+                      if (isPlaying) {
+                        ctrl?.pause();
+                      } else {
+                        ctrl?.play();
+                      }
+                      _scheduleHideHud();
+                    },
+                    icon: Icon(
+                      isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      padding: const EdgeInsets.all(14),
+                    ),
+                    onPressed: () => _seekRelative(10),
+                    icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
+                  ),
+                ],
+              ),
+            ),
+
+          // Skip intro pill
+          if (_showHud && !_isLocked && _showSkipIntro && !_hasError && !_isLoading)
             Positioned(
               right: 16,
-              bottom: 78,
-              child: FilledButton.tonalIcon(
+              bottom: 108,
+              child: OutlinedButton(
                 onPressed: _skipIntro,
-                style: FilledButton.styleFrom(
+                style: OutlinedButton.styleFrom(
                   backgroundColor: Colors.black.withValues(alpha: 0.72),
                   foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white38),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
-                  ),
+                  side: const BorderSide(color: Colors.white70),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                icon: const Icon(Icons.fast_forward_rounded, size: 18),
-                label: const Text(
+                child: const Text(
                   'Passer l\'intro',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
 
           // Bottom HUD bar
-          if (_hudVisible && !_isLocked)
+          if (_showHud && !_isLocked && !_hasError)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  18,
+                  14,
+                  MediaQuery.paddingOf(context).bottom + 12,
+                ),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    colors: [Color(0xE0000000), Colors.transparent],
+                    colors: [Color(0xE6000000), Colors.transparent],
                   ),
                 ),
-                child: SafeArea(
-                  top: false,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        _HudActionButton(
-                          icon: Icons.lock_outline_rounded,
-                          label: 'Verrouiller',
-                          onTap: () => setState(() => _isLocked = true),
-                        ),
-                        const SizedBox(width: 8),
-                        _HudActionButton(
-                          icon: Icons.speed_rounded,
-                          label: _playbackSpeed == 1.0
-                              ? 'Vitesse (1x)'
-                              : 'Vitesse (${_playbackSpeed}x)',
-                          onTap: _showSpeedSheet,
-                        ),
-                        const SizedBox(width: 8),
-                        _HudActionButton(
-                          icon: Icons.subtitles_rounded,
-                          label: 'Audio / Sous-titres',
-                          onTap: _showAudioSubtitlesSheet,
-                        ),
-                        if (widget.item.type != MediaType.movie) ...[
-                          const SizedBox(width: 8),
-                          _HudActionButton(
-                            icon: Icons.skip_next_rounded,
-                            label: 'Épisode suivant',
-                            accent: true,
-                            onTap: _nextEpisode,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_isNativeMode && duration.inMilliseconds > 0)
+                      Row(
+                        children: [
+                          Text(
+                            _formatDuration(position),
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              value: position.inMilliseconds
+                                  .clamp(0, duration.inMilliseconds)
+                                  .toDouble(),
+                              min: 0,
+                              max: duration.inMilliseconds.toDouble(),
+                              activeColor: AppTheme.primaryRed,
+                              inactiveColor: Colors.white24,
+                              onChanged: (v) {
+                                ctrl?.seekTo(Duration(milliseconds: v.round()));
+                              },
+                            ),
+                          ),
+                          Text(
+                            _formatDuration(duration),
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                           ),
                         ],
-                        const SizedBox(width: 8),
-                        _HudActionButton(
-                          icon: Icons.visibility_off_outlined,
-                          label: 'Masquer',
-                          onTap: () => setState(() => _hudVisible = false),
+                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _showSpeedPicker,
+                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          icon: const Icon(Icons.speed_rounded, size: 19),
+                          label: Text('${_playbackSpeed}x'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _showAudioSubtitlesPicker,
+                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          icon: const Icon(Icons.subtitles_rounded, size: 19),
+                          label: const Text('Audio & ST'),
+                        ),
+                        if (_isNativeMode)
+                          TextButton.icon(
+                            onPressed: _toggleMute,
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            icon: Icon(
+                              _isMuted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 19,
+                            ),
+                            label: Text(_isMuted ? 'Muet' : 'Son'),
+                          ),
+                        if (_hasNextEpisode)
+                          TextButton.icon(
+                            onPressed: _playNextEpisode,
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            icon: const Icon(Icons.skip_next_rounded, size: 20),
+                            label: const Text('Épisode suivant'),
+                          ),
+                        TextButton.icon(
+                          onPressed: _retry,
+                          style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                          icon: const Icon(Icons.refresh_rounded, size: 19),
+                          label: const Text('Recharger'),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-            ),
-
-          // Compact toggle chip when HUD is hidden
-          if (!_hudVisible && !_isLocked)
-            Positioned(
-              top: 12,
-              right: 12,
-              child: SafeArea(
-                child: IconButton.filled(
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black.withValues(alpha: 0.6),
-                    foregroundColor: Colors.white,
-                  ),
-                  tooltip: 'Afficher les contrôles',
-                  onPressed: () => setState(() => _hudVisible = true),
-                  icon: const Icon(Icons.tune_rounded, size: 20),
-                ),
-              ),
-            ),
-
-          // Full-screen lock shield when locked
-          if (_isLocked)
-            Positioned.fill(
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.15),
-                alignment: Alignment.bottomCenter,
-                padding: const EdgeInsets.only(bottom: 36),
-                child: SafeArea(
-                  child: FilledButton.icon(
-                    onPressed: () => setState(() => _isLocked = false),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.8),
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: AppTheme.primaryRed),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    icon: const Icon(Icons.lock_open_rounded, size: 20),
-                    label: const Text(
-                      'Écran verrouillé • Déverrouiller',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _HudActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool accent;
-
-  const _HudActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.accent = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: accent
-          ? AppTheme.primaryRed.withValues(alpha: 0.88)
-          : Colors.white.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: Colors.white, size: 17),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
