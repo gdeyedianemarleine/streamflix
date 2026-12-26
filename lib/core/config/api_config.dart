@@ -5,7 +5,7 @@ class ApiConfig {
   static const String apiBaseUrl = '$baseUrl/api';
   static const String embedBaseUrl = 'https://wwembed.wavewatch.bond/api/v1/streaming';
 
-  /// Endpoints candidats pour récupérer le catalogue public WaveWatch.
+  /// Endpoints candidats pour récupérer le catalogue public WaveFlix.
   /// Facilement ajustables si la structure backend évolue.
   static const String trendingMoviesPath = '/movies/trending';
   static const String popularMoviesPath = '/movies/popular';

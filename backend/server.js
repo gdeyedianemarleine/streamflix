@@ -2,9 +2,11 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const { SmartRouteEngine } = require('./route_engine');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
+const routeEngine = new SmartRouteEngine();
 
 const GENIUSPAY_BASE_URL = (
   process.env.GENIUSPAY_BASE_URL || 'https://geniuspay.ci/api/v1/merchant'
@@ -47,9 +49,49 @@ function isGeniusPayConfigured() {
 app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
-    service: 'waveflix-geniuspay-proxy',
+    service: 'waveflix-backend',
     configured: isGeniusPayConfigured(),
+    routes: routeEngine.getHealthSnapshot('all'),
   });
+});
+
+/**
+ * Retourne l'état de santé et la latence de toutes les routes catalogue & streaming.
+ * GET /api/routes/health
+ */
+app.get('/api/routes/health', async (req, res) => {
+  const type = String(req.query.type || 'all');
+  if (req.query.refresh === 'true') {
+    await routeEngine.probePool(type === 'catalog' ? 'catalog' : 'stream');
+  }
+  res.json({
+    status: 'ok',
+    routes: routeEngine.getHealthSnapshot(type),
+  });
+});
+
+/**
+ * Sélectionne automatiquement la meilleure route (latence minimale & sans erreur).
+ * GET /api/routes/best?type=stream|catalog
+ */
+app.get('/api/routes/best', async (req, res) => {
+  const type = req.query.type === 'catalog' ? 'catalog' : 'stream';
+  const result = await routeEngine.selectBestRoute(type);
+  res.json(result);
+});
+
+/**
+ * Permet à l'application Flutter de signaler une lenteur/erreur pour basculer
+ * automatiquement vers un miroir plus rapide.
+ * POST /api/routes/report
+ */
+app.post('/api/routes/report', (req, res) => {
+  const { url, type = 'stream' } = req.body || {};
+  const updated = routeEngine.reportFailure(String(url || ''), type);
+  if (!updated) {
+    return res.status(404).json({ error: 'Route inconnue.' });
+  }
+  return res.json({ status: 'recorded', route: updated });
 });
 
 /**
