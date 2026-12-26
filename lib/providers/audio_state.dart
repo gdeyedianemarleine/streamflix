@@ -98,7 +98,7 @@ class AudioState extends ChangeNotifier {
 
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(track.streamUrl),
-      videoPlayerOptions: const VideoPlayerOptions(
+      videoPlayerOptions: VideoPlayerOptions(
         allowBackgroundPlayback: true,
         mixWithOthers: false,
       ),
