@@ -27,6 +27,7 @@ import 'my_list_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'profiles_screen.dart';
+import 'stats_screen.dart';
 import 'subscription_screen.dart';
 import 'watch_party_screen.dart';
 
@@ -385,6 +386,20 @@ class MyNetflixScreen extends StatelessWidget {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const MyListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.bar_chart_rounded,
+                    iconBg: const Color(0xFFF97316),
+                    title: 'Statistiques & XP',
+                    subtitle: 'Niveau WaveWatch, genres favoris & badges',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const StatsScreen(),
                         ),
                       );
                     },

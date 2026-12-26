@@ -508,11 +508,11 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
+            const Row(
               children: [
-                const Expanded(child: Divider(color: AppTheme.divider)),
+                Expanded(child: Divider(color: AppTheme.divider)),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     'OU',
                     style: TextStyle(
@@ -522,7 +522,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                 ),
-                const Expanded(child: Divider(color: AppTheme.divider)),
+                Expanded(child: Divider(color: AppTheme.divider)),
               ],
             ),
             const SizedBox(height: 12),

@@ -141,8 +141,8 @@ class CollectionsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: const [
+                    const Row(
+                      children: [
                         Text(
                           'Explorer la saga',
                           style: TextStyle(

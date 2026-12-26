@@ -75,3 +75,12 @@ jobs:
           name: WaveFlix-Android-APK
           path: build/app/outputs/flutter-apk/WaveFlix-release.apk
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: WaveFlix v1.0.${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/WaveFlix-release.apk
+          generate_release_notes: true
+          make_latest: true

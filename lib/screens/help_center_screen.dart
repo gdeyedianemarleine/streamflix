@@ -312,7 +312,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
-              value: _selectedCategory,
+              initialValue: _selectedCategory,
               dropdownColor: AppTheme.surfaceElevated,
               decoration: const InputDecoration(
                 labelText: 'Catégorie',

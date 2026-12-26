@@ -7,6 +7,7 @@ import 'providers/account_state.dart';
 import 'providers/app_state.dart';
 import 'providers/downloads_state.dart';
 import 'screens/home_shell.dart';
+import 'screens/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +37,7 @@ class WaveFlixApp extends StatelessWidget {
         title: 'WaveFlix',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
-        home: const HomeShell(),
+        home: const SplashScreen(nextScreen: HomeShell()),
       ),
     );
   }
