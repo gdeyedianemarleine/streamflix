@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/utils/responsive.dart';
+import '../models/download_item.dart';
 import '../models/media_item.dart';
+import '../providers/account_state.dart';
+import '../providers/app_state.dart';
 import 'catalog_screen.dart';
+import 'detail_screen.dart';
+import 'downloads_screen.dart';
 import 'home_screen.dart';
-import 'my_list_screen.dart';
+import 'my_netflix_screen.dart';
+import 'new_and_hot_screen.dart';
+import 'player_screen.dart';
 import 'search_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -16,24 +24,71 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
-  MediaType _catalogType = MediaType.movie;
 
   void _openCategory(MediaType type) {
-    setState(() {
-      _catalogType = type;
-      _selectedIndex = 1;
-    });
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CatalogScreen(initialType: type),
+      ),
+    );
+  }
+
+  void _openDetail(MediaItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DetailScreen(item: item),
+      ),
+    );
+  }
+
+  void _openPlayer(MediaItem item) {
+    context.read<AppState>().markAsWatching(item, progress: 0.35);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(item: item),
+      ),
+    );
+  }
+
+  void _openDownloadedItem(DownloadItem dlItem) {
+    final all = context.read<AppState>().allMedia;
+    for (final media in all) {
+      if (media.id == dlItem.mediaId) {
+        _openDetail(media);
+        return;
+      }
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('« ${dlItem.title} » est prêt pour la lecture hors ligne.'),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isWide = !Responsive.isMobile(context);
+    final account = context.watch<AccountState>();
 
     final pages = [
-      HomeScreen(onOpenCategory: _openCategory),
-      CatalogScreen(initialType: _catalogType),
+      HomeScreen(
+        onOpenCategory: _openCategory,
+        onOpenSearch: () => setState(() => _selectedIndex = 2),
+      ),
+      NewAndHotScreen(
+        onItemTap: _openDetail,
+        onPlayTap: _openPlayer,
+        isReminderSet: account.isReminderSet,
+        onToggleReminder: (item) => account.toggleReminder(item.id),
+      ),
       const SearchScreen(),
-      const MyListScreen(),
+      DownloadsScreen(
+        onDiscoverTap: () => setState(() => _selectedIndex = 0),
+        onItemTap: _openDownloadedItem,
+      ),
+      MyNetflixScreen(
+        onOpenDownloads: () => setState(() => _selectedIndex = 3),
+      ),
     ];
 
     if (isWide) {
@@ -51,9 +106,9 @@ class _HomeShellState extends State<HomeShell> {
                   label: Text('Accueil'),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view_rounded),
-                  label: Text('Catalogue'),
+                  icon: Icon(Icons.local_fire_department_outlined),
+                  selectedIcon: Icon(Icons.local_fire_department_rounded),
+                  label: Text('Nouveautés'),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.search_outlined),
@@ -61,9 +116,14 @@ class _HomeShellState extends State<HomeShell> {
                   label: Text('Recherche'),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.bookmark_border_rounded),
-                  selectedIcon: Icon(Icons.bookmark_rounded),
-                  label: Text('Ma Liste'),
+                  icon: Icon(Icons.download_outlined),
+                  selectedIcon: Icon(Icons.download_rounded),
+                  label: Text('Télécharg.'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: Text('Mon Netflix'),
                 ),
               ],
             ),
@@ -94,9 +154,9 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Accueil',
           ),
           NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon: Icon(Icons.grid_view_rounded),
-            label: 'Catalogue',
+            icon: Icon(Icons.local_fire_department_outlined),
+            selectedIcon: Icon(Icons.local_fire_department_rounded),
+            label: 'Nouveautés',
           ),
           NavigationDestination(
             icon: Icon(Icons.search_outlined),
@@ -104,9 +164,14 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Recherche',
           ),
           NavigationDestination(
-            icon: Icon(Icons.bookmark_border_rounded),
-            selectedIcon: Icon(Icons.bookmark_rounded),
-            label: 'Ma Liste',
+            icon: Icon(Icons.download_outlined),
+            selectedIcon: Icon(Icons.download_rounded),
+            label: 'Télécharg.',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Mon Netflix',
           ),
         ],
       ),

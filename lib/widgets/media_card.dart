@@ -7,15 +7,21 @@ import '../models/media_item.dart';
 class MediaCard extends StatefulWidget {
   final MediaItem item;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final double? width;
   final bool showTitleBelow;
+  final String? badgeText;
+  final bool isDownloaded;
 
   const MediaCard({
     super.key,
     required this.item,
     required this.onTap,
+    this.onLongPress,
     this.width,
     this.showTitleBelow = true,
+    this.badgeText,
+    this.isDownloaded = false,
   });
 
   @override
@@ -28,12 +34,15 @@ class _MediaCardState extends State<MediaCard> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final hasCustomBadge =
+        widget.badgeText != null && widget.badgeText!.trim().isNotEmpty;
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: AnimatedScale(
         scale: _pressed ? 0.95 : 1.0,
         duration: const Duration(milliseconds: 140),
@@ -50,7 +59,7 @@ class _MediaCardState extends State<MediaCard> {
                     fit: StackFit.expand,
                     children: [
                       _PosterImage(url: item.posterUrl, title: item.title),
-                      // Gradient bottom subtle
+                      // Subtle bottom gradient
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -59,18 +68,21 @@ class _MediaCardState extends State<MediaCard> {
                             colors: [
                               Colors.transparent,
                               Color(0x00000000),
-                              Color(0xB3000000),
+                              Color(0xB8000000),
                             ],
                             stops: [0.0, 0.55, 1.0],
                           ),
                         ),
                       ),
-                      // Rating badge
+                      // Rating badge (top-left)
                       Positioned(
                         top: 8,
                         left: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.72),
                             borderRadius: BorderRadius.circular(6),
@@ -78,7 +90,11 @@ class _MediaCardState extends State<MediaCard> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded, color: AppTheme.gold, size: 13),
+                              const Icon(
+                                Icons.star_rounded,
+                                color: AppTheme.gold,
+                                size: 13,
+                              ),
                               const SizedBox(width: 2),
                               Text(
                                 item.rating.toStringAsFixed(1),
@@ -92,18 +108,78 @@ class _MediaCardState extends State<MediaCard> {
                           ),
                         ),
                       ),
-                      // Type / quality badge
+                      // Downloaded indicator (top-right)
+                      if (widget.isDownloaded)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.78),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppTheme.success.withValues(alpha: 0.75),
+                                width: 1,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.download_done_rounded,
+                              color: AppTheme.success,
+                              size: 13,
+                            ),
+                          ),
+                        ),
+                      // Optional custom badge (e.g. "NOUVEAU", "TOP 10")
+                      if (hasCustomBadge)
+                        Positioned(
+                          bottom: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryRed,
+                              borderRadius: BorderRadius.circular(4),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              widget.badgeText!.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      // Type / quality badge (bottom-right)
                       Positioned(
                         bottom: 8,
                         right: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryRed.withValues(alpha: 0.9),
+                            color: hasCustomBadge
+                                ? Colors.black.withValues(alpha: 0.72)
+                                : AppTheme.primaryRed.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
-                            item.type == MediaType.movie ? item.quality.split(' ').first : item.type.labelFr.toUpperCase(),
+                            item.type == MediaType.movie
+                                ? item.quality.split(' ').first
+                                : item.type.labelFr.toUpperCase(),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9,
@@ -188,7 +264,11 @@ class _FallbackPoster extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.movie_filter_rounded, color: AppTheme.primaryRed, size: 32),
+          const Icon(
+            Icons.movie_filter_rounded,
+            color: AppTheme.primaryRed,
+            size: 32,
+          ),
           const SizedBox(height: 8),
           Text(
             title,

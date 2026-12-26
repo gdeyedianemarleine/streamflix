@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'providers/account_state.dart';
 import 'providers/app_state.dart';
+import 'providers/downloads_state.dart';
 import 'screens/home_shell.dart';
 
 void main() {
@@ -24,8 +26,12 @@ class WaveFlixApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => AppState()..init(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()..init()),
+        ChangeNotifierProvider(create: (_) => AccountState()..init()),
+        ChangeNotifierProvider(create: (_) => DownloadsState()..init()),
+      ],
       child: MaterialApp(
         title: 'WaveFlix',
         debugShowCheckedModeBanner: false,
