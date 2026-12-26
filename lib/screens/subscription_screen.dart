@@ -5,6 +5,8 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/responsive.dart';
 import '../models/subscription_plan.dart';
 import '../providers/account_state.dart';
+import '../services/geniuspay_service.dart';
+import 'checkout_screen.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   final bool isPickerMode;
@@ -41,8 +43,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Future<void> _showCheckoutSheet(SubscriptionPlan plan) async {
     final account = context.read<AccountState>();
-    final last4Controller =
-        TextEditingController(text: account.paymentMethodLast4);
+    final geniusPay = GeniusPayService();
+    final amountXof = (_annualBilling ? plan.annualPrice : plan.monthlyPrice).round();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -52,128 +54,173 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetCtx) {
-        final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppTheme.divider,
-                    borderRadius: BorderRadius.circular(2),
+        bool isCreating = false;
+        String? errorText;
+
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.divider,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Confirmer l’abonnement',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Payer avec GeniusPay',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceElevated,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          plan.name,
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              plan.name,
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              _annualBilling
+                                  ? 'Facturation annuelle (-17%)'
+                                  : 'Facturation mensuelle',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
-                          _annualBilling
-                              ? 'Facturation annuelle (-17%)'
-                              : 'Facturation mensuelle',
+                          plan.formattedAmount(annual: _annualBilling),
                           style: const TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
+                            color: AppTheme.primaryRed,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
                           ),
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    geniusPay.isConfigured
+                        ? 'Paiement sécurisé Mobile Money & Carte via GeniusPay.'
+                        : 'Backend GeniusPay non configuré dans cet APK. Déployez backend/server.js et compilez avec --dart-define=PAYMENTS_BACKEND_URL=https://votre-backend.com.',
+                    style: TextStyle(
+                      color: geniusPay.isConfigured
+                          ? AppTheme.textSecondary
+                          : AppTheme.gold,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 10),
                     Text(
-                      plan.formattedAmount(annual: _annualBilling),
+                      errorText!,
                       style: const TextStyle(
                         color: AppTheme.primaryRed,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
+                        fontSize: 12.5,
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: last4Controller,
-                keyboardType: TextInputType.number,
-                maxLength: 4,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: '4 derniers chiffres de la carte (simulation)',
-                  hintText: '4242',
-                  prefixIcon: Icon(Icons.credit_card_rounded),
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Paiement simulé localement. Aucun débit réel n’est effectué.',
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryRed,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryRed,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: (!geniusPay.isConfigured || isCreating)
+                          ? null
+                          : () async {
+                              setSheetState(() {
+                                isCreating = true;
+                                errorText = null;
+                              });
+                              try {
+                                final session = await geniusPay.createCheckout(
+                                  planId: plan.id,
+                                  planName: plan.name,
+                                  amountXof: amountXof,
+                                  customerEmail: account.userEmail,
+                                  isAnnual: _annualBilling,
+                                );
+                                if (!sheetCtx.mounted) return;
+                                Navigator.pop(sheetCtx);
+                                final paid = await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => CheckoutScreen(
+                                      session: session,
+                                      planName: plan.name,
+                                      amountLabel: plan.formattedAmount(
+                                        annual: _annualBilling,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                                if (paid == true && mounted) {
+                                  await account.changePlan(
+                                    plan.id,
+                                    annual: _annualBilling,
+                                  );
+                                }
+                              } catch (e) {
+                                setSheetState(() {
+                                  isCreating = false;
+                                  errorText = e.toString();
+                                });
+                              }
+                            },
+                      child: isCreating
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Continuer vers GeniusPay',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
                     ),
                   ),
-                  onPressed: () async {
-                    final digits = last4Controller.text.trim();
-                    if (digits.length == 4) {
-                      await account.updatePaymentMethod(digits);
-                    }
-                    await account.changePlan(plan.id, annual: _annualBilling);
-                    if (!sheetCtx.mounted) return;
-                    Navigator.pop(sheetCtx);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Forfait ${plan.name} activé !'),
-                        ),
-                      );
-                    }
-                  },
-                  child: const Text(
-                    'Confirmer et activer',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
 
-    last4Controller.dispose();
+    geniusPay.dispose();
   }
 
   Future<void> _confirmAction({

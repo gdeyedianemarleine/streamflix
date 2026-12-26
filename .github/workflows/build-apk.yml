@@ -65,7 +65,18 @@ jobs:
         run: flutter test
 
       - name: Build Android APK (release)
-        run: flutter build apk --release
+        env:
+          PAYMENTS_BACKEND_URL: ${{ secrets.PAYMENTS_BACKEND_URL }}
+          CATALOG_API_URL: ${{ secrets.CATALOG_API_URL }}
+        run: |
+          DART_DEFINES=""
+          if [ -n "$PAYMENTS_BACKEND_URL" ]; then
+            DART_DEFINES="$DART_DEFINES --dart-define=PAYMENTS_BACKEND_URL=$PAYMENTS_BACKEND_URL"
+          fi
+          if [ -n "$CATALOG_API_URL" ]; then
+            DART_DEFINES="$DART_DEFINES --dart-define=CATALOG_API_URL=$CATALOG_API_URL"
+          fi
+          flutter build apk --release $DART_DEFINES
 
       - name: Rename APK for clarity
         run: |

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: waveflix-backend
+    env: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: GENIUSPAY_MODE
+        value: live
+      - key: GENIUSPAY_BASE_URL
+        value: https://geniuspay.ci/api/v1/merchant
+      - key: GENIUSPAY_API_KEY
+        sync: false
+      - key: GENIUSPAY_API_SECRET
+        sync: false
+      - key: GENIUSPAY_WEBHOOK_SECRET
+        sync: false
