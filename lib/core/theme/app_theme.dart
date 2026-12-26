@@ -4,9 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 class AppTheme {
   AppTheme._();
 
-  static const Color background = Color(0xFF0D0D0F);
-  static const Color surface = Color(0xFF17171C);
-  static const Color surfaceElevated = Color(0xFF22222A);
+  static const Color background = Color(0xFF000000);
+  static const Color surface = Color(0xFF121212);
+  static const Color surfaceElevated = Color(0xFF1E1E1E);
   static const Color primaryRed = Color(0xFFE50914);
   static const Color accentPurple = Color(0xFF8B5CF6);
   static const Color textPrimary = Color(0xFFF5F5F7);
@@ -14,7 +14,18 @@ class AppTheme {
   static const Color textMuted = Color(0xFF71717A);
   static const Color gold = Color(0xFFFBBF24);
   static const Color success = Color(0xFF22C55E);
-  static const Color divider = Color(0xFF27272F);
+  static const Color divider = Color(0xFF262626);
+
+  static const LinearGradient storyGradient = LinearGradient(
+    colors: [
+      Color(0xFFF58529),
+      Color(0xFFDD2A7B),
+      Color(0xFF8134AF),
+      Color(0xFFE50914),
+    ],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
 
   static ThemeData get darkTheme {
     final baseTextTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
@@ -70,7 +81,7 @@ class AppTheme {
         iconTheme: IconThemeData(color: textPrimary),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xF0111115),
+        backgroundColor: const Color(0xF5000000),
         indicatorColor: primaryRed.withValues(alpha: 0.2),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -94,7 +105,7 @@ class AppTheme {
         }),
       ),
       navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: Color(0xFF111115),
+        backgroundColor: Color(0xFF000000),
         selectedIconTheme: IconThemeData(color: primaryRed),
         unselectedIconTheme: IconThemeData(color: textMuted),
         selectedLabelTextStyle: TextStyle(
