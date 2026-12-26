@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/account_state.dart';
 import 'providers/app_state.dart';
+import 'providers/audio_state.dart';
 import 'providers/cast_state.dart';
 import 'providers/downloads_state.dart';
+import 'providers/theme_state.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
@@ -36,12 +38,21 @@ class WaveFlixApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AccountState()..init()),
         ChangeNotifierProvider(create: (_) => DownloadsState()..init()),
         ChangeNotifierProvider(create: (_) => CastState()),
+        ChangeNotifierProvider(create: (_) => ThemeState()..init()),
+        ChangeNotifierProvider(create: (_) => AudioState()),
       ],
-      child: MaterialApp(
-        title: 'WaveFlix',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const SplashScreen(nextScreen: _AuthGate()),
+      child: Builder(
+        builder: (context) {
+          final themeState = context.watch<ThemeState>();
+          return MaterialApp(
+            title: 'WaveFlix',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeState.themeMode,
+            home: const SplashScreen(nextScreen: _AuthGate()),
+          );
+        },
       ),
     );
   }

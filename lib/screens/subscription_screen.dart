@@ -22,12 +22,98 @@ class SubscriptionScreen extends StatefulWidget {
 }
 
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
+  static const Map<String, int> _promoCodes = {
+    'VYBE20': 20,
+    'WAVEFLIX25': 25,
+    'AFRIQUE50': 50,
+  };
+
   late bool _annualBilling;
+  final TextEditingController _promoController = TextEditingController();
+  String? _activePromoCode;
+  String? _promoError;
 
   @override
   void initState() {
     super.initState();
     _annualBilling = context.read<AccountState>().isAnnualBilling;
+  }
+
+  @override
+  void dispose() {
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  int get _activeDiscountPct =>
+      _activePromoCode == null ? 0 : (_promoCodes[_activePromoCode] ?? 0);
+
+  int _baseAmountXof(SubscriptionPlan plan) =>
+      (_annualBilling ? plan.annualPrice : plan.monthlyPrice).round();
+
+  int _discountedAmountXof(SubscriptionPlan plan) {
+    final base = _baseAmountXof(plan);
+    final pct = _activeDiscountPct;
+    if (pct <= 0) return base;
+    final discounted = (base * (100 - pct) / 100).round();
+    return discounted < 100 ? 100 : discounted;
+  }
+
+  static String _formatFcfa(int amount) {
+    final raw = amount.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      final remaining = raw.length - i;
+      buffer.write(raw[i]);
+      if (remaining > 1 && (remaining - 1) % 3 == 0) {
+        buffer.write(' ');
+      }
+    }
+    return buffer.toString();
+  }
+
+  String _formattedPriceWithCycle(int amountXof) {
+    final suffix = _annualBilling ? '/an' : '/mois';
+    return '${_formatFcfa(amountXof)} FCFA$suffix';
+  }
+
+  void _applyPromoCode() {
+    final normalized = _promoController.text.trim().toUpperCase();
+    if (normalized.isEmpty) {
+      setState(() {
+        _promoError = 'Veuillez saisir un code promotionnel.';
+      });
+      return;
+    }
+    final pct = _promoCodes[normalized];
+    if (pct == null) {
+      setState(() {
+        _promoError =
+            'Code invalide. Essayez VYBE20, WAVEFLIX25 ou AFRIQUE50.';
+      });
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _activePromoCode = normalized;
+      _promoError = null;
+      _promoController.text = normalized;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Code $normalized appliqué : -$pct % de réduction sur votre forfait !',
+        ),
+      ),
+    );
+  }
+
+  void _removePromoCode() {
+    setState(() {
+      _activePromoCode = null;
+      _promoError = null;
+      _promoController.clear();
+    });
   }
 
   Future<void> _selectPlan(SubscriptionPlan plan) async {
@@ -43,7 +129,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Future<void> _showCheckoutSheet(SubscriptionPlan plan) async {
     final account = context.read<AccountState>();
     final geniusPay = GeniusPayService();
-    final amountXof = (_annualBilling ? plan.annualPrice : plan.monthlyPrice).round();
+    final baseAmountXof = _baseAmountXof(plan);
+    final amountXof = _discountedAmountXof(plan);
+    final discountPct = _activeDiscountPct;
+    final activePromo = _activePromoCode;
+    final hasPromo = activePromo != null && discountPct > 0;
+    final formattedFinalAmount = '${_formatFcfa(amountXof)} FCFA';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -87,39 +178,108 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       color: AppTheme.surfaceElevated,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              plan.name,
-                              style: const TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    plan.name,
+                                    style: const TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  Text(
+                                    _annualBilling
+                                        ? 'Facturation annuelle (-17%)'
+                                        : 'Facturation mensuelle',
+                                    style: const TextStyle(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              _annualBilling
-                                  ? 'Facturation annuelle (-17%)'
-                                  : 'Facturation mensuelle',
-                              style: const TextStyle(
-                                color: AppTheme.textSecondary,
-                                fontSize: 12,
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (hasPromo)
+                                  Text(
+                                    '${_formatFcfa(baseAmountXof)} FCFA',
+                                    style: const TextStyle(
+                                      color: AppTheme.textMuted,
+                                      fontSize: 12.5,
+                                      decoration: TextDecoration.lineThrough,
+                                      decorationColor: AppTheme.textMuted,
+                                    ),
+                                  ),
+                                Text(
+                                  formattedFinalAmount,
+                                  style: const TextStyle(
+                                    color: AppTheme.primaryRed,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        Text(
-                          plan.formattedAmount(annual: _annualBilling),
-                          style: const TextStyle(
-                            color: AppTheme.primaryRed,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
+                        if (hasPromo) ...[
+                          const SizedBox(height: 10),
+                          const Divider(color: AppTheme.divider, height: 1),
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.success
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.local_offer_rounded,
+                                      color: AppTheme.success,
+                                      size: 13,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Code $activePromo (-$discountPct %)',
+                                      style: const TextStyle(
+                                        color: AppTheme.success,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '-${_formatFcfa(baseAmountXof - amountXof)} FCFA',
+                                style: const TextStyle(
+                                  color: AppTheme.success,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -165,7 +325,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               try {
                                 final session = await geniusPay.createCheckout(
                                   planId: plan.id,
-                                  planName: plan.name,
+                                  planName: hasPromo
+                                      ? '${plan.name} ($activePromo)'
+                                      : plan.name,
                                   amountXof: amountXof,
                                   customerEmail: account.userEmail,
                                   isAnnual: _annualBilling,
@@ -177,9 +339,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                     builder: (_) => CheckoutScreen(
                                       session: session,
                                       planName: plan.name,
-                                      amountLabel: plan.formattedAmount(
-                                        annual: _annualBilling,
-                                      ),
+                                      amountLabel: formattedFinalAmount,
                                     ),
                                   ),
                                 );
@@ -205,9 +365,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text(
-                              'Continuer vers GeniusPay',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                          : Text(
+                              'Payer $formattedFinalAmount via GeniusPay',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                     ),
                   ),
@@ -316,7 +476,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
+                // Carte Code promotionnel
+                _PromoCodeCard(
+                  controller: _promoController,
+                  activeCode: _activePromoCode,
+                  discountPct: _activeDiscountPct,
+                  errorText: _promoError,
+                  onApply: _applyPromoCode,
+                  onRemove: _removePromoCode,
+                ),
+                const SizedBox(height: 22),
                 // Responsive plan cards
                 if (isWide)
                   Row(
@@ -326,6 +496,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                           !widget.isPickerMode &&
                           account.currentPlan.id == plan.id &&
                           account.isAnnualBilling == _annualBilling;
+                      final discounted = _discountedAmountXof(plan);
                       return Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -334,6 +505,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             annual: _annualBilling,
                             isCurrent: isCurrent,
                             isPickerMode: widget.isPickerMode,
+                            discountedPriceLabel: _activePromoCode == null
+                                ? null
+                                : _formattedPriceWithCycle(discounted),
+                            activePromoCode: _activePromoCode,
+                            discountPct: _activeDiscountPct,
                             onTap: () => _selectPlan(plan),
                           ),
                         ),
@@ -347,6 +523,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                           !widget.isPickerMode &&
                           account.currentPlan.id == plan.id &&
                           account.isAnnualBilling == _annualBilling;
+                      final discounted = _discountedAmountXof(plan);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: _PlanCard(
@@ -354,6 +531,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                           annual: _annualBilling,
                           isCurrent: isCurrent,
                           isPickerMode: widget.isPickerMode,
+                          discountedPriceLabel: _activePromoCode == null
+                              ? null
+                              : _formattedPriceWithCycle(discounted),
+                          activePromoCode: _activePromoCode,
+                          discountPct: _activeDiscountPct,
                           onTap: () => _selectPlan(plan),
                         ),
                       );
@@ -573,11 +755,194 @@ class _BillingToggleChip extends StatelessWidget {
   }
 }
 
+class _PromoCodeCard extends StatelessWidget {
+  final TextEditingController controller;
+  final String? activeCode;
+  final int discountPct;
+  final String? errorText;
+  final VoidCallback onApply;
+  final VoidCallback onRemove;
+
+  const _PromoCodeCard({
+    required this.controller,
+    required this.activeCode,
+    required this.discountPct,
+    required this.errorText,
+    required this.onApply,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasActivePromo = activeCode != null && discountPct > 0;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: hasActivePromo
+              ? AppTheme.success.withValues(alpha: 0.55)
+              : AppTheme.divider,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.gold.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.confirmation_number_rounded,
+                  color: AppTheme.gold,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Code promotionnel',
+                      style: TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Profitez d\'une réduction immédiate sur votre abonnement',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => onApply(),
+                  decoration: const InputDecoration(
+                    hintText: 'Saisir un code (ex. VYBE20)',
+                    prefixIcon: Icon(Icons.local_offer_outlined, size: 19),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                height: 46,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.primaryRed,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: onApply,
+                  child: const Text(
+                    'Appliquer',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (errorText != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              errorText!,
+              style: const TextStyle(
+                color: AppTheme.primaryRed,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (hasActivePromo) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.success.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppTheme.success.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppTheme.success,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Code actif : $activeCode (-$discountPct % de réduction)',
+                      style: const TextStyle(
+                        color: AppTheme.success,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onRemove,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.textPrimary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    label: const Text(
+                      'Retirer',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _PlanCard extends StatelessWidget {
   final SubscriptionPlan plan;
   final bool annual;
   final bool isCurrent;
   final bool isPickerMode;
+  final String? discountedPriceLabel;
+  final String? activePromoCode;
+  final int discountPct;
   final VoidCallback onTap;
 
   const _PlanCard({
@@ -585,12 +950,17 @@ class _PlanCard extends StatelessWidget {
     required this.annual,
     required this.isCurrent,
     required this.isPickerMode,
+    this.discountedPriceLabel,
+    this.activePromoCode,
+    this.discountPct = 0,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final isPremium = plan.id == SubscriptionPlans.premium.id;
+    final hasDiscount =
+        discountedPriceLabel != null && activePromoCode != null && discountPct > 0;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -654,14 +1024,58 @@ class _PlanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            plan.priceLabel(annual: annual),
-            style: const TextStyle(
-              color: AppTheme.primaryRed,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
+          if (hasDiscount) ...[
+            Row(
+              children: [
+                Text(
+                  plan.priceLabel(annual: annual),
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.lineThrough,
+                    decorationColor: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.success.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '-$discountPct %',
+                    style: const TextStyle(
+                      color: AppTheme.success,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              discountedPriceLabel!,
+              style: const TextStyle(
+                color: AppTheme.primaryRed,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ] else
+            Text(
+              plan.priceLabel(annual: annual),
+              style: const TextStyle(
+                color: AppTheme.primaryRed,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           const SizedBox(height: 14),
           const Divider(color: AppTheme.divider),
           const SizedBox(height: 10),

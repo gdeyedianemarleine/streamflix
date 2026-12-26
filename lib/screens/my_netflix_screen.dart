@@ -10,14 +10,17 @@ import '../models/user_profile.dart';
 import '../providers/account_state.dart';
 import '../providers/app_state.dart';
 import '../providers/downloads_state.dart';
+import '../providers/theme_state.dart';
 import 'account_screen.dart';
 import 'actors_screen.dart';
 import 'admin_screen.dart';
+import 'audio_screen.dart';
 import 'auth_screen.dart';
 import 'calendar_screen.dart';
 import 'cast_screen.dart';
 import 'categories_screen.dart';
 import 'collections_screen.dart';
+import 'creator_studio_screen.dart';
 import 'detail_screen.dart';
 import 'devices_screen.dart';
 import 'downloads_screen.dart';
@@ -188,6 +191,7 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
     final appState = context.watch<AppState>();
     final account = context.watch<AccountState>();
     final downloads = context.watch<DownloadsState>();
+    final themeState = context.watch<ThemeState>();
     final profile = account.activeProfile;
     final plan = account.currentPlan;
     final hPad = Responsive.horizontalPadding(context);
@@ -260,6 +264,20 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
         label: 'Jeux',
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const GamesScreen()),
+        ),
+      ),
+      _HighlightItem(
+        icon: Icons.video_call_rounded,
+        label: 'Studio',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CreatorStudioScreen()),
+        ),
+      ),
+      _HighlightItem(
+        icon: Icons.headphones_rounded,
+        label: 'Audio',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AudioScreen()),
         ),
       ),
       _HighlightItem(
@@ -556,6 +574,23 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
                       MaterialPageRoute(builder: (_) => const AdminScreen()),
                     ),
                   ),
+                _SettingsRow(
+                  icon: themeState.isDark
+                      ? Icons.light_mode_rounded
+                      : Icons.dark_mode_rounded,
+                  title: themeState.isDark ? 'Passer en mode clair' : 'Passer en mode sombre',
+                  subtitle: 'Basculer l\'apparence VYBE Dark / Light',
+                  onTap: themeState.toggleTheme,
+                ),
+                _SettingsRow(
+                  icon: Icons.video_call_rounded,
+                  title: 'Studio Créateur',
+                  subtitle: 'Importer, encoder, publier & gérer les droits',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const CreatorStudioScreen()),
+                  ),
+                ),
                 _SettingsRow(
                   icon: Icons.speed_rounded,
                   title: 'Streaming & Réseau',
