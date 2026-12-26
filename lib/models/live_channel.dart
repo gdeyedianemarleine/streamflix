@@ -38,7 +38,7 @@ class LiveChannels {
   static const List<LiveChannel> all = [
     LiveChannel(
       id: 'ww-cine-hd',
-      name: 'WaveWatch Ciné HD',
+      name: 'WaveFlix Ciné HD',
       category: 'Cinéma',
       currentShow: 'Nuit Sci-Fi : Dune — Deuxième Partie',
       viewersCount: 14820,

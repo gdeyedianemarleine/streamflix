@@ -73,16 +73,16 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
     ),
     _FaqItem(
       category: 'DNS & VPN',
-      question: 'Le domaine WaveWatch est bloqué par mon opérateur (DNS & VPN) ?',
+      question: 'Le domaine WaveFlix est bloqué par mon opérateur (DNS & VPN) ?',
       answer:
-          'Certains fournisseurs d’accès bloquent l’accès via leurs DNS par défaut. Configurez un DNS sécurisé (ex : Cloudflare 1.1.1.1 ou Google 8.8.8.8) ou activez un VPN fiable pour rétablir l’accès stable à WaveWatch.',
+          'Certains fournisseurs d’accès bloquent l’accès via leurs DNS par défaut. Configurez un DNS sécurisé (ex : Cloudflare 1.1.1.1 ou Google 8.8.8.8) ou activez un VPN fiable pour rétablir l’accès stable à WaveFlix.',
       icon: Icons.vpn_lock_rounded,
     ),
     _FaqItem(
       category: 'DMCA',
       question: 'Comment soumettre une demande de retrait ou un signalement DMCA ?',
       answer:
-          'WaveWatch respecte les demandes DMCA valides. Utilisez le formulaire ci-dessous en sélectionnant la catégorie « DMCA / Contenu » et précisez l’URL exacte concernée ainsi que vos justificatifs de droits.',
+          'WaveFlix respecte les demandes DMCA valides. Utilisez le formulaire ci-dessous en sélectionnant la catégorie « DMCA / Contenu » et précisez l’URL exacte concernée ainsi que vos justificatifs de droits.',
       icon: Icons.gavel_rounded,
     ),
   ];
@@ -304,7 +304,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Notre équipe WaveWatch vous répondra dans les plus brefs délais.',
+              'Notre équipe WaveFlix vous répondra dans les plus brefs délais.',
               style: TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 12.5,

@@ -56,18 +56,20 @@ void main() {
   });
 
   group('SubscriptionPlans', () {
-    test('all contains the 3 plans', () {
+    test('all contains the 3 FCFA plans', () {
       expect(SubscriptionPlans.all.length, 3);
       expect(
         SubscriptionPlans.all.map((p) => p.id),
-        containsAll(['essentiel_pub', 'standard', 'premium']),
+        containsAll(['essentiel', 'famille', 'premium']),
       );
+      expect(SubscriptionPlans.byId('essentiel').monthlyPrice, 500);
     });
 
-    test('byId resolves known plans and falls back to standard', () {
+    test('byId resolves known plans, legacy aliases, and falls back to essentiel', () {
       expect(SubscriptionPlans.byId('premium').id, 'premium');
-      expect(SubscriptionPlans.byId('essentiel_pub').id, 'essentiel_pub');
-      expect(SubscriptionPlans.byId('inconnu').id, 'standard');
+      expect(SubscriptionPlans.byId('essentiel_pub').id, 'essentiel');
+      expect(SubscriptionPlans.byId('standard').id, 'essentiel');
+      expect(SubscriptionPlans.byId('inconnu').id, 'essentiel');
     });
   });
 

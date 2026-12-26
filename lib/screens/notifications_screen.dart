@@ -66,7 +66,7 @@ class NotificationsScreen extends StatefulWidget {
     AppNotificationItem(
       id: 'notif-2',
       title: 'Sortie film du week-end',
-      message: 'Le thriller événement ajouté au catalogue WaveWatch est disponible en VF et VOSTFR.',
+      message: 'Le thriller événement ajouté au catalogue WaveFlix est disponible en VF et VOSTFR.',
       timeLabel: 'Il y a 2 h',
       category: 'Film',
       icon: Icons.movie_creation_rounded,

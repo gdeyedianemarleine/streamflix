@@ -61,7 +61,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen>
   static const List<_RadioStation> _stations = [
     _RadioStation(
       id: 'ww-hits',
-      name: 'WaveWatch Hits',
+      name: 'WaveFlix Hits',
       genre: 'Pop • Électro • Top 40',
       currentTrack: 'DJ Nova — Nuits de Néon (Mix Direct)',
       frequency: '98.4 FM',
@@ -245,7 +245,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen>
           const [
             _EpgSlot(
               timeRange: 'À suivre',
-              title: 'Sélection WaveWatch en Direct',
+              title: 'Sélection WaveFlix en Direct',
               subtitle: 'Programmation continue 24h/24',
             ),
           ]),
@@ -261,7 +261,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen>
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('LiveWatch'),
+            const Text('WaveFlix Live'),
             const SizedBox(width: 10),
             FadeTransition(
               opacity: Tween<double>(begin: 0.45, end: 1.0)
@@ -680,7 +680,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Stations Radio FM WaveWatch',
+                        'Stations Radio FM WaveFlix',
                         style: TextStyle(
                           color: AppTheme.textPrimary,
                           fontSize: 15,

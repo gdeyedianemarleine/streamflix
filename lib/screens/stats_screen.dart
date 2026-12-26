@@ -85,7 +85,7 @@ class StatsScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 32),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                // WaveWatch-style Level & XP Progress Card
+                // WaveFlix-style Level & XP Progress Card
                 _XpHeroCard(
                   profile: profile,
                   planName: plan.name,
@@ -269,7 +269,7 @@ class StatsScreen extends StatelessWidget {
         unlocked: ratingsCount >= 1,
       ),
       _BadgeData(
-        title: 'Membre WaveWatch',
+        title: 'Membre WaveFlix',
         subtitle: 'Atteindre 100 XP ou se connecter',
         icon: Icons.verified_rounded,
         color: AppTheme.success,

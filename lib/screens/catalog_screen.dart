@@ -51,7 +51,7 @@ class _CatalogScreenState extends State<CatalogScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Catalogue WaveWatch'),
+        title: const Text('Catalogue WaveFlix'),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppTheme.primaryRed,

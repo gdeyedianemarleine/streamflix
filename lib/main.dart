@@ -6,7 +6,9 @@ import 'core/theme/app_theme.dart';
 import 'providers/account_state.dart';
 import 'providers/app_state.dart';
 import 'providers/downloads_state.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 
 void main() {
@@ -37,8 +39,63 @@ class WaveFlixApp extends StatelessWidget {
         title: 'WaveFlix',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
-        home: const SplashScreen(nextScreen: HomeShell()),
+        home: const SplashScreen(nextScreen: _AuthGate()),
       ),
     );
+  }
+}
+
+/// Barrière d'authentification obligatoire :
+/// Onboarding -> Inscription / Connexion -> HomeShell.
+class _AuthGate extends StatefulWidget {
+  const _AuthGate();
+
+  @override
+  State<_AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<_AuthGate> {
+  bool _onboardingCompleted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.watch<AccountState>();
+
+    if (!account.initialized) {
+      return const Scaffold(
+        backgroundColor: AppTheme.background,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(
+                color: AppTheme.primaryRed,
+                strokeWidth: 2.5,
+              ),
+              SizedBox(height: 16),
+              Text(
+                'Chargement de votre espace...',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (account.isSignedIn) {
+      return const HomeShell();
+    }
+
+    if (!_onboardingCompleted) {
+      return OnboardingScreen(
+        onFinished: () => setState(() => _onboardingCompleted = true),
+      );
+    }
+
+    return const AuthScreen(initialSignUp: true);
   }
 }

@@ -10,6 +10,21 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
 
+enum _AspectMode {
+  fit('Ajuster'),
+  fill('Remplir'),
+  wide('16:9');
+
+  final String label;
+  const _AspectMode(this.label);
+
+  _AspectMode get next => switch (this) {
+        _AspectMode.fit => _AspectMode.fill,
+        _AspectMode.fill => _AspectMode.wide,
+        _AspectMode.wide => _AspectMode.fit,
+      };
+}
+
 class PlayerScreen extends StatefulWidget {
   final MediaItem item;
   final int season;
@@ -29,7 +44,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  static const List<double> _speedOptions = [0.75, 1.0, 1.25, 1.5, 2.0];
+  static const List<double> _speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
   static const List<String> _audioOptions = [
     'Français (VF)',
     'VOSTFR',
@@ -55,12 +70,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isLocked = false;
   bool _showSkipIntro = true;
   bool _isMuted = false;
+  bool _isLooping = false;
+  _AspectMode _aspectMode = _AspectMode.fit;
 
   int _blockedRedirects = 0;
   double _playbackSpeed = 1.0;
   String _selectedAudio = 'Français (VF)';
   String _selectedSubtitle = 'Français';
   Timer? _hudTimer;
+
+  // Double-tap seek feedback
+  int? _seekFeedbackSeconds;
+  bool _seekFeedbackIsForward = true;
+  Timer? _seekFeedbackTimer;
 
   late int _season;
   late int _episode;
@@ -127,6 +149,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await controller.initialize();
       await controller.setPlaybackSpeed(_playbackSpeed);
       await controller.setVolume(_isMuted ? 0.0 : 1.0);
+      await controller.setLooping(_isLooping);
       await controller.play();
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -150,7 +173,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (uri == null) return false;
     if (uri.scheme != 'https' && uri.scheme != 'http') return false;
     final host = uri.host.toLowerCase();
-    return _allowedHosts.any((allowed) => host == allowed || host.endsWith('.$allowed'));
+    return _allowedHosts
+        .any((allowed) => host == allowed || host.endsWith('.$allowed'));
   }
 
   void _initContainedWebView() {
@@ -214,6 +238,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _showHud = true;
     });
     if (!_isLocked) _scheduleHideHud();
+  }
+
+  void _cycleAspectMode() {
+    setState(() => _aspectMode = _aspectMode.next);
+    _scheduleHideHud();
+  }
+
+  Future<void> _toggleLoop() async {
+    setState(() => _isLooping = !_isLooping);
+    if (_isNativeMode) {
+      await _videoController?.setLooping(_isLooping);
+    }
+    _scheduleHideHud();
+  }
+
+  void _handleDoubleTapSeek(int seconds) {
+    if (_isLocked || _hasError || _isLoading || !_isNativeMode) return;
+    final ctrl = _videoController;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+
+    _seekRelative(seconds);
+
+    final isForward = seconds > 0;
+    final cumulative = (_seekFeedbackSeconds != null &&
+            _seekFeedbackIsForward == isForward)
+        ? _seekFeedbackSeconds! + seconds.abs()
+        : seconds.abs();
+
+    setState(() {
+      _seekFeedbackIsForward = isForward;
+      _seekFeedbackSeconds = cumulative;
+    });
+
+    _seekFeedbackTimer?.cancel();
+    _seekFeedbackTimer = Timer(const Duration(milliseconds: 750), () {
+      if (mounted) {
+        setState(() => _seekFeedbackSeconds = null);
+      }
+    });
   }
 
   void _retry() {
@@ -409,9 +472,51 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return '$minutes:$seconds';
   }
 
+  Widget _buildNativeVideo(VideoPlayerController ctrl) {
+    switch (_aspectMode) {
+      case _AspectMode.fill:
+        final size = ctrl.value.size;
+        if (size.width > 0 && size.height > 0) {
+          return ClipRect(
+            child: SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: size.width,
+                  height: size.height,
+                  child: VideoPlayer(ctrl),
+                ),
+              ),
+            ),
+          );
+        }
+        return Center(
+          child: AspectRatio(
+            aspectRatio: ctrl.value.aspectRatio,
+            child: VideoPlayer(ctrl),
+          ),
+        );
+      case _AspectMode.wide:
+        return Center(
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: VideoPlayer(ctrl),
+          ),
+        );
+      case _AspectMode.fit:
+        return Center(
+          child: AspectRatio(
+            aspectRatio: ctrl.value.aspectRatio,
+            child: VideoPlayer(ctrl),
+          ),
+        );
+    }
+  }
+
   @override
   void dispose() {
     _hudTimer?.cancel();
+    _seekFeedbackTimer?.cancel();
     _videoController?.removeListener(_onVideoTick);
     _videoController?.dispose();
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -421,11 +526,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final subtitle = widget.item.type == MediaType.movie
-        ? (_isNativeMode ? 'Lecteur intégré • Sans pub' : 'Lecture protégée • Anti-redirection')
+        ? (_isNativeMode
+            ? 'Lecteur intégré • Sans pub'
+            : 'Lecture protégée • Anti-redirection')
         : 'Saison $_season • Épisode $_episode';
 
     final ctrl = _videoController;
+    final isInitialized = ctrl != null && ctrl.value.isInitialized;
     final isPlaying = ctrl?.value.isPlaying ?? false;
+    final isBuffering = _isNativeMode && (ctrl?.value.isBuffering ?? false);
     final position = ctrl?.value.position ?? Duration.zero;
     final duration = ctrl?.value.duration ?? Duration.zero;
 
@@ -435,21 +544,133 @@ class _PlayerScreenState extends State<PlayerScreen> {
         fit: StackFit.expand,
         children: [
           // Player surface
-          GestureDetector(
-            onTap: _toggleHud,
-            behavior: HitTestBehavior.opaque,
-            child: _isNativeMode
-                ? Center(
-                    child: ctrl != null && ctrl.value.isInitialized
-                        ? AspectRatio(
-                            aspectRatio: ctrl.value.aspectRatio,
-                            child: VideoPlayer(ctrl),
-                          )
-                        : const SizedBox.shrink(),
-                  )
-                : (_webController != null
-                    ? WebViewWidget(controller: _webController!)
-                    : const SizedBox.shrink()),
+          if (_isNativeMode)
+            isInitialized ? _buildNativeVideo(ctrl) : const SizedBox.shrink()
+          else if (_webController != null)
+            WebViewWidget(controller: _webController!),
+
+          // Tap + double-tap left/right seek zones (native mode)
+          if (!_hasError)
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggleHud,
+                    onDoubleTap: _isNativeMode
+                        ? () => _handleDoubleTapSeek(-10)
+                        : null,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggleHud,
+                    onDoubleTap: _isNativeMode
+                        ? () => _handleDoubleTapSeek(10)
+                        : null,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ],
+            ),
+
+          // Double-tap seek animated feedback badge
+          if (_seekFeedbackSeconds != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: _seekFeedbackIsForward
+                      ? const Alignment(0.65, 0)
+                      : const Alignment(-0.65, 0),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: Container(
+                      key: ValueKey(
+                        '${_seekFeedbackIsForward ? 'f' : 'b'}-$_seekFeedbackSeconds',
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(36),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _seekFeedbackIsForward
+                                ? Icons.forward_10_rounded
+                                : Icons.replay_10_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_seekFeedbackIsForward ? '+' : '-'}$_seekFeedbackSeconds s',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Smooth buffering overlay
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: (!_isLoading && !_hasError && isBuffering) ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 220),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: AppTheme.primaryRed,
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Mise en mémoire tampon...',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
 
           // Loading indicator
@@ -462,7 +683,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   SizedBox(height: 14),
                   Text(
                     'Chargement du lecteur intégré...',
-                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                    style:
+                        TextStyle(color: AppTheme.textSecondary, fontSize: 13),
                   ),
                 ],
               ),
@@ -495,7 +717,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     const Text(
                       'Aucune redirection externe n\'est autorisée. Vérifiez votre connexion ou réessayez la lecture intégrée.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13.5),
+                      style: TextStyle(
+                          color: AppTheme.textSecondary, fontSize: 13.5),
                     ),
                     const SizedBox(height: 20),
                     Wrap(
@@ -548,7 +771,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                      icon: const Icon(Icons.arrow_back_rounded,
+                          color: Colors.white),
                     ),
                     Expanded(
                       child: Column(
@@ -609,7 +833,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ),
                     IconButton(
-                      tooltip: _isLocked ? 'Déverrouiller' : 'Verrouiller l\'écran',
+                      tooltip:
+                          _isLocked ? 'Déverrouiller' : 'Verrouiller l\'écran',
                       onPressed: _toggleLock,
                       icon: Icon(
                         _isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
@@ -622,7 +847,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
 
           // Center native transport controls
-          if (_showHud && !_isLocked && !_hasError && _isNativeMode && !_isLoading)
+          if (_showHud &&
+              !_isLocked &&
+              !_hasError &&
+              _isNativeMode &&
+              !_isLoading &&
+              !isBuffering)
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -632,8 +862,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       backgroundColor: Colors.black54,
                       padding: const EdgeInsets.all(14),
                     ),
-                    onPressed: () => _seekRelative(-10),
-                    icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
+                    onPressed: () => _handleDoubleTapSeek(-10),
+                    icon: const Icon(Icons.replay_10_rounded,
+                        color: Colors.white, size: 30),
                   ),
                   const SizedBox(width: 24),
                   IconButton.filled(
@@ -661,18 +892,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       backgroundColor: Colors.black54,
                       padding: const EdgeInsets.all(14),
                     ),
-                    onPressed: () => _seekRelative(10),
-                    icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
+                    onPressed: () => _handleDoubleTapSeek(10),
+                    icon: const Icon(Icons.forward_10_rounded,
+                        color: Colors.white, size: 30),
                   ),
                 ],
               ),
             ),
 
           // Skip intro pill
-          if (_showHud && !_isLocked && _showSkipIntro && !_hasError && !_isLoading)
+          if (_showHud &&
+              !_isLocked &&
+              _showSkipIntro &&
+              !_hasError &&
+              !_isLoading)
             Positioned(
               right: 16,
-              bottom: 108,
+              bottom: 112,
               child: OutlinedButton(
                 onPressed: _skipIntro,
                 style: OutlinedButton.styleFrom(
@@ -718,7 +954,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         children: [
                           Text(
                             _formatDuration(position),
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 11.5),
                           ),
                           Expanded(
                             child: Slider(
@@ -736,31 +973,58 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                           Text(
                             _formatDuration(duration),
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 11.5),
                           ),
                         ],
                       ),
                     Wrap(
                       alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         TextButton.icon(
                           onPressed: _showSpeedPicker,
-                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
                           icon: const Icon(Icons.speed_rounded, size: 19),
                           label: Text('${_playbackSpeed}x'),
                         ),
                         TextButton.icon(
                           onPressed: _showAudioSubtitlesPicker,
-                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
                           icon: const Icon(Icons.subtitles_rounded, size: 19),
                           label: const Text('Audio & ST'),
                         ),
-                        if (_isNativeMode)
+                        if (_isNativeMode) ...[
+                          TextButton.icon(
+                            onPressed: _cycleAspectMode,
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white),
+                            icon:
+                                const Icon(Icons.aspect_ratio_rounded, size: 19),
+                            label: Text(_aspectMode.label),
+                          ),
+                          TextButton.icon(
+                            onPressed: _toggleLoop,
+                            style: TextButton.styleFrom(
+                              foregroundColor: _isLooping
+                                  ? AppTheme.primaryRed
+                                  : Colors.white,
+                            ),
+                            icon: Icon(
+                              _isLooping
+                                  ? Icons.repeat_one_rounded
+                                  : Icons.repeat_rounded,
+                              size: 19,
+                            ),
+                            label: const Text('Répéter'),
+                          ),
                           TextButton.icon(
                             onPressed: _toggleMute,
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white),
                             icon: Icon(
                               _isMuted
                                   ? Icons.volume_off_rounded
@@ -769,16 +1033,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                             label: Text(_isMuted ? 'Muet' : 'Son'),
                           ),
+                        ],
                         if (_hasNextEpisode)
                           TextButton.icon(
                             onPressed: _playNextEpisode,
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white),
                             icon: const Icon(Icons.skip_next_rounded, size: 20),
                             label: const Text('Épisode suivant'),
                           ),
                         TextButton.icon(
                           onPressed: _retry,
-                          style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white70),
                           icon: const Icon(Icons.refresh_rounded, size: 19),
                           label: const Text('Recharger'),
                         ),

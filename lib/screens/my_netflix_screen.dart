@@ -395,7 +395,7 @@ class MyNetflixScreen extends StatelessWidget {
                     icon: Icons.bar_chart_rounded,
                     iconBg: const Color(0xFFF97316),
                     title: 'Statistiques & XP',
-                    subtitle: 'Niveau WaveWatch, genres favoris & badges',
+                    subtitle: 'Niveau WaveFlix, genres favoris & badges',
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -438,7 +438,7 @@ class MyNetflixScreen extends StatelessWidget {
                   _HubTile(
                     icon: Icons.live_tv_rounded,
                     iconBg: const Color(0xFFF59E0B),
-                    title: 'LiveWatch TV & Radio FM',
+                    title: 'WaveFlix Live TV & Radio FM',
                     subtitle: 'Chaînes en direct, guide EPG & stations FM',
                     onTap: () {
                       Navigator.of(context).push(

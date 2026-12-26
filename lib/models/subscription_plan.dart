@@ -33,98 +33,156 @@ class SubscriptionPlan {
     required this.features,
   });
 
+  /// Alias pratique pour compatibilité.
+  int get screens => maxScreens;
+
+  /// Alias pratique pour compatibilité.
+  bool get downloads => hasDownloads;
+
   String priceLabel({required bool annual}) =>
       annual ? annualPriceLabel : monthlyPriceLabel;
 
   String formattedAmount({required bool annual}) {
-    final value = annual ? annualPrice : monthlyPrice;
-    return '${value.toStringAsFixed(2).replaceAll('.', ',')} €';
+    final value = (annual ? annualPrice : monthlyPrice).round();
+    return '${_formatFcfa(value)} FCFA';
+  }
+
+  static String _formatFcfa(int amount) {
+    final raw = amount.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      final remaining = raw.length - i;
+      buffer.write(raw[i]);
+      if (remaining > 1 && (remaining - 1) % 3 == 0) {
+        buffer.write(' ');
+      }
+    }
+    return buffer.toString();
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'monthlyPriceLabel': monthlyPriceLabel,
+      'annualPriceLabel': annualPriceLabel,
+      'monthlyPrice': monthlyPrice,
+      'annualPrice': annualPrice,
+      'resolution': resolution,
+      'qualityBadge': qualityBadge,
+      'maxScreens': maxScreens,
+      'hasAds': hasAds,
+      'hasDownloads': hasDownloads,
+      'maxDownloadDevices': maxDownloadDevices,
+      'hasSpatialAudio': hasSpatialAudio,
+      'highlightLabel': highlightLabel,
+      'features': features,
+    };
+  }
+
+  factory SubscriptionPlan.fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as String? ?? SubscriptionPlans.essentiel.id;
+    return SubscriptionPlans.byId(id);
   }
 }
 
 class SubscriptionPlans {
   SubscriptionPlans._();
 
-  static const SubscriptionPlan essentielPub = SubscriptionPlan(
-    id: 'essentiel_pub',
-    name: 'Standard avec pub',
-    monthlyPriceLabel: '5,99 €/mois',
-    annualPriceLabel: '59,90 €/an',
-    monthlyPrice: 5.99,
-    annualPrice: 59.90,
-    resolution: '1080p Full HD',
-    qualityBadge: 'Full HD',
-    maxScreens: 2,
-    hasAds: true,
-    hasDownloads: false,
-    maxDownloadDevices: 0,
-    hasSpatialAudio: false,
-    highlightLabel: 'Économique',
-    features: [
-      'Qualité vidéo 1080p Full HD',
-      '2 écrans simultanés',
-      'Publicité limitée avant et pendant',
-      'Catalogue quasi complet WaveFlix',
-    ],
-  );
-
-  static const SubscriptionPlan standard = SubscriptionPlan(
-    id: 'standard',
-    name: 'Standard',
-    monthlyPriceLabel: '13,49 €/mois',
-    annualPriceLabel: '134,90 €/an',
-    monthlyPrice: 13.49,
-    annualPrice: 134.90,
-    resolution: '1080p Full HD',
-    qualityBadge: 'Full HD',
+  static const SubscriptionPlan essentiel = SubscriptionPlan(
+    id: 'essentiel',
+    name: 'WaveFlix Illimité',
+    monthlyPriceLabel: '500 FCFA/mois',
+    annualPriceLabel: '5 000 FCFA/an',
+    monthlyPrice: 500,
+    annualPrice: 5000,
+    resolution: 'HD 1080p',
+    qualityBadge: 'HD 1080p',
     maxScreens: 2,
     hasAds: false,
     hasDownloads: true,
-    maxDownloadDevices: 2,
+    maxDownloadDevices: 99,
+    hasSpatialAudio: false,
+    highlightLabel: 'Offre vedette',
+    features: [
+      'Qualité HD 1080p fluide',
+      '2 écrans simultanés',
+      'Sans aucune publicité',
+      'Téléchargements illimités hors-ligne',
+    ],
+  );
+
+  static const SubscriptionPlan famille = SubscriptionPlan(
+    id: 'famille',
+    name: 'Pass Famille',
+    monthlyPriceLabel: '1 000 FCFA/mois',
+    annualPriceLabel: '10 000 FCFA/an',
+    monthlyPrice: 1000,
+    annualPrice: 10000,
+    resolution: 'Full HD / 4K',
+    qualityBadge: 'Full HD / 4K',
+    maxScreens: 4,
+    hasAds: false,
+    hasDownloads: true,
+    maxDownloadDevices: 99,
     hasSpatialAudio: false,
     highlightLabel: 'Populaire',
     features: [
-      'Qualité vidéo 1080p Full HD',
-      '2 écrans simultanés',
-      'Sans aucune publicité',
-      'Téléchargements sur 2 appareils',
+      'Qualité Full HD / 4K',
+      '4 écrans simultanés',
+      'Profils Enfants & verrouillage PIN',
+      'Sans publicité + téléchargements illimités',
     ],
   );
 
   static const SubscriptionPlan premium = SubscriptionPlan(
     id: 'premium',
-    name: 'Premium',
-    monthlyPriceLabel: '19,99 €/mois',
-    annualPriceLabel: '199,90 €/an',
-    monthlyPrice: 19.99,
-    annualPrice: 199.90,
+    name: 'Ultra 4K',
+    monthlyPriceLabel: '1 500 FCFA/mois',
+    annualPriceLabel: '15 000 FCFA/an',
+    monthlyPrice: 1500,
+    annualPrice: 15000,
     resolution: '4K Ultra HD + HDR',
     qualityBadge: '4K HDR',
-    maxScreens: 4,
+    maxScreens: 6,
     hasAds: false,
     hasDownloads: true,
-    maxDownloadDevices: 6,
+    maxDownloadDevices: 99,
     hasSpatialAudio: true,
     highlightLabel: 'Meilleure expérience',
     features: [
-      'Qualité vidéo 4K Ultra HD + HDR',
-      '4 écrans simultanés',
-      'Sans publicité + Audio spatial',
-      'Téléchargements sur 6 appareils',
+      'Qualité 4K Ultra HD + HDR',
+      '6 écrans simultanés',
+      'Audio spatial & support prioritaire',
+      'Sans publicité + téléchargements illimités',
     ],
   );
 
+  /// Alias de compatibilité ascendante pour les écrans existants.
+  static const SubscriptionPlan essentielPub = essentiel;
+
+  /// Alias de compatibilité ascendante pour les écrans existants.
+  static const SubscriptionPlan standard = essentiel;
+
   static const List<SubscriptionPlan> all = [
-    essentielPub,
-    standard,
+    essentiel,
+    famille,
     premium,
   ];
 
   static SubscriptionPlan byId(String id) {
-    for (final plan in all) {
-      if (plan.id == id) return plan;
+    switch (id) {
+      case 'essentiel':
+      case 'essentiel_pub':
+      case 'standard':
+        return essentiel;
+      case 'famille':
+        return famille;
+      case 'premium':
+        return premium;
+      default:
+        return essentiel;
     }
-    return standard;
   }
 }
 
@@ -157,8 +215,8 @@ class BillingInvoice {
     return BillingInvoice(
       id: json['id'] as String? ?? 'INV-000',
       dateLabel: json['dateLabel'] as String? ?? '',
-      planName: json['planName'] as String? ?? 'Standard',
-      amount: json['amount'] as String? ?? '13,49 €',
+      planName: json['planName'] as String? ?? 'WaveFlix Illimité',
+      amount: json['amount'] as String? ?? '500 FCFA',
       status: json['status'] as String? ?? 'Payé',
     );
   }

@@ -250,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!launched && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Impossible d\'ouvrir le flux LiveWatch.'),
+                    content: Text('Impossible d\'ouvrir le flux WaveFlix Live.'),
                   ),
                 );
               }
@@ -529,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 8),
                     _QuickShortcutPill(
                       icon: Icons.live_tv_rounded,
-                      label: 'LiveWatch',
+                      label: 'WaveFlix Live',
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -734,7 +734,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'LiveWatch en direct',
+                            'WaveFlix Live en direct',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleLarge
