@@ -12,6 +12,7 @@ import '../providers/app_state.dart';
 import '../providers/downloads_state.dart';
 import 'account_screen.dart';
 import 'actors_screen.dart';
+import 'admin_screen.dart';
 import 'auth_screen.dart';
 import 'calendar_screen.dart';
 import 'cast_screen.dart';
@@ -370,14 +371,36 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
                   // Bio / Plan status
                   Row(
                     children: [
-                      Text(
-                        '${plan.name} • ${account.subscriptionStatus}',
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: Text(
+                          '${plan.name} • ${account.subscriptionStatus}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                      if (account.isSuperAdmin) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.gold,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            'SUPER ADMIN',
+                            style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (profile.isKids) ...[
                         const SizedBox(width: 8),
                         Container(
@@ -524,6 +547,15 @@ class _MyNetflixScreenState extends State<MyNetflixScreen>
             ListView(
               padding: EdgeInsets.all(hPad),
               children: [
+                if (account.isSuperAdmin)
+                  _SettingsRow(
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: 'Panneau Super Admin',
+                    subtitle: 'Statistiques, catalogue, routes & GeniusPay',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AdminScreen()),
+                    ),
+                  ),
                 _SettingsRow(
                   icon: Icons.speed_rounded,
                   title: 'Streaming & Réseau',

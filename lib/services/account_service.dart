@@ -69,7 +69,7 @@ class AccountService {
       (await _instance).setString(_kActiveProfileId, id);
 
   Future<String> loadCurrentPlanId() async =>
-      (await _instance).getString(_kCurrentPlanId) ?? 'standard';
+      (await _instance).getString(_kCurrentPlanId) ?? 'essentiel';
 
   Future<void> saveCurrentPlanId(String planId) async =>
       (await _instance).setString(_kCurrentPlanId, planId);
@@ -87,7 +87,7 @@ class AccountService {
       (await _instance).setString(_kSubscriptionStatus, status);
 
   Future<String> loadPaymentLast4() async =>
-      (await _instance).getString(_kPaymentLast4) ?? '4242';
+      (await _instance).getString(_kPaymentLast4) ?? '';
 
   Future<void> savePaymentLast4(String last4) async =>
       (await _instance).setString(_kPaymentLast4, last4);

@@ -82,19 +82,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _demoSignIn() async {
-    setState(() => _isLoading = true);
-    await context.read<AccountState>().signIn('demo@waveflix.fr', 'waveflix');
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (widget.onAuthenticated != null) {
-      widget.onAuthenticated!();
-    } else if (Navigator.canPop(context)) {
-      Navigator.pop(context, true);
-    }
-  }
-
   Future<void> _openPlanPicker() async {
     final picked = await Navigator.push<String>(
       context,
@@ -508,38 +495,10 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            const Row(
-              children: [
-                Expanded(child: Divider(color: AppTheme.divider)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'OU',
-                    style: TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Expanded(child: Divider(color: AppTheme.divider)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 46,
-              child: OutlinedButton.icon(
-                onPressed: _isLoading ? null : _demoSignIn,
-                icon: const Icon(Icons.flash_on_rounded, size: 18),
-                label: const Text('Accès rapide (Compte démo)'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.textPrimary,
-                  side: const BorderSide(color: AppTheme.divider),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
+            const Text(
+              'Un compte réel est requis pour accéder à WaveFlix.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
             const SizedBox(height: 14),
             Center(

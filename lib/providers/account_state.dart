@@ -5,6 +5,8 @@ import '../models/user_profile.dart';
 import '../services/account_service.dart';
 
 class AccountState extends ChangeNotifier {
+  static const String superAdminEmail = 'lebest2ondon@gmail.com';
+
   final AccountService _service;
 
   AccountState({AccountService? service})
@@ -19,6 +21,9 @@ class AccountState extends ChangeNotifier {
 
   String _userEmail = '';
   String get userEmail => _userEmail;
+
+  bool get isSuperAdmin =>
+      _isSignedIn && _userEmail.trim().toLowerCase() == superAdminEmail;
 
   // Profiles
   List<UserProfile> _profiles = [];
@@ -36,13 +41,13 @@ class AccountState extends ChangeNotifier {
   }
 
   // Subscription
-  String _currentPlanId = 'standard';
+  String _currentPlanId = 'essentiel';
   SubscriptionPlan get currentPlan => SubscriptionPlans.byId(_currentPlanId);
 
   bool _isAnnualBilling = false;
   bool get isAnnualBilling => _isAnnualBilling;
 
-  String _paymentMethodLast4 = '4242';
+  String _paymentMethodLast4 = '';
   String get paymentMethodLast4 => _paymentMethodLast4;
 
   String _subscriptionStatus = 'Actif';
@@ -101,10 +106,6 @@ class AccountState extends ChangeNotifier {
     _paymentMethodLast4 = await _service.loadPaymentLast4();
 
     _billingHistory = await _service.loadBillingHistory();
-    if (_billingHistory.isEmpty) {
-      _billingHistory = _defaultBillingHistory();
-      await _service.saveBillingHistory(_billingHistory);
-    }
 
     _reminders = await _service.loadReminders();
     _ratings = await _service.loadRatings();
@@ -401,31 +402,7 @@ class AccountState extends ChangeNotifier {
     ];
   }
 
-  List<BillingInvoice> _defaultBillingHistory() {
-    return const [
-      BillingInvoice(
-        id: 'WF-202612',
-        dateLabel: '1 déc. 2026',
-        planName: 'Standard',
-        amount: '13,49 €',
-        status: 'Payé',
-      ),
-      BillingInvoice(
-        id: 'WF-202611',
-        dateLabel: '1 nov. 2026',
-        planName: 'Standard',
-        amount: '13,49 €',
-        status: 'Payé',
-      ),
-      BillingInvoice(
-        id: 'WF-202610',
-        dateLabel: '1 oct. 2026',
-        planName: 'Standard avec pub',
-        amount: '5,99 €',
-        status: 'Payé',
-      ),
-    ];
-  }
+  List<BillingInvoice> _defaultBillingHistory() => const [];
 
   List<NotificationItem> _defaultNotifications() {
     return const [
