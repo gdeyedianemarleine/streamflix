@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/account_state.dart';
 import 'providers/app_state.dart';
+import 'providers/cast_state.dart';
 import 'providers/downloads_state.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
@@ -34,6 +35,7 @@ class WaveFlixApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AppState()..init()),
         ChangeNotifierProvider(create: (_) => AccountState()..init()),
         ChangeNotifierProvider(create: (_) => DownloadsState()..init()),
+        ChangeNotifierProvider(create: (_) => CastState()),
       ],
       child: MaterialApp(
         title: 'WaveFlix',

@@ -7,6 +7,7 @@ import '../models/user_profile.dart';
 import '../providers/account_state.dart';
 import 'devices_screen.dart';
 import 'help_center_screen.dart';
+import 'network_settings_screen.dart';
 import 'profiles_screen.dart';
 import 'subscription_screen.dart';
 
@@ -300,6 +301,26 @@ class AccountScreen extends StatelessWidget {
                         ],
                         current: account.videoQuality,
                         onSelected: account.setVideoQuality,
+                      ),
+                    ),
+                    const Divider(color: AppTheme.divider),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.network_check_rounded),
+                      title: const Text('Streaming & Réseau'),
+                      subtitle: const Text(
+                        'Buffering adaptatif, Wi-Fi HD & cache',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NetworkSettingsScreen(),
+                        ),
                       ),
                     ),
                     const Divider(color: AppTheme.divider),

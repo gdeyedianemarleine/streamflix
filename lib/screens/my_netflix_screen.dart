@@ -15,6 +15,7 @@ import 'account_screen.dart';
 import 'actors_screen.dart';
 import 'auth_screen.dart';
 import 'calendar_screen.dart';
+import 'cast_screen.dart';
 import 'categories_screen.dart';
 import 'collections_screen.dart';
 import 'detail_screen.dart';
@@ -24,6 +25,7 @@ import 'games_screen.dart';
 import 'help_center_screen.dart';
 import 'live_watch_screen.dart';
 import 'my_list_screen.dart';
+import 'network_settings_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'profiles_screen.dart';
@@ -416,6 +418,34 @@ class MyNetflixScreen extends StatelessWidget {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const AccountScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.cast_rounded,
+                    iconBg: const Color(0xFFDC2626),
+                    title: 'Partager mon écran & Cast',
+                    subtitle: 'Diffuser et synchroniser sur plusieurs appareils',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const CastScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _HubTile(
+                    icon: Icons.speed_rounded,
+                    iconBg: const Color(0xFF0D9488),
+                    title: 'Streaming & Réseau',
+                    subtitle: 'Buffering adaptatif, Wi-Fi HD & cache vidéo',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const NetworkSettingsScreen(),
                         ),
                       );
                     },

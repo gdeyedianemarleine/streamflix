@@ -9,6 +9,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/theme/app_theme.dart';
 import '../models/media_item.dart';
+import '../widgets/player_quality_sheet.dart';
+import '../widgets/share_screen_modal.dart';
+import 'cast_screen.dart';
 
 enum _AspectMode {
   fit('Ajuster'),
@@ -832,6 +835,57 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ],
                         ),
                       ),
+                    IconButton(
+                      tooltip: 'Qualité du flux',
+                      onPressed: () {
+                        PlayerQualitySheet.show(
+                          context,
+                          currentQuality: 'Auto (Recommandé)',
+                          dataSaver: false,
+                          onQualitySelected: (q) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Qualité sélectionnée : $q')),
+                            );
+                          },
+                          onDataSaverChanged: (_) {},
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.hd_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Partager QR multi-écrans',
+                      onPressed: () {
+                        ShareScreenModal.show(
+                          context,
+                          mediaTitle: widget.item.title,
+                          roomCode: 'WF-${widget.item.id.hashCode.abs().remainder(9000) + 1000}',
+                          connectedCount: 1,
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.qr_code_2_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Diffuser / Partager mon écran',
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CastScreen(
+                              mediaTitle: widget.item.title,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.cast_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
                     IconButton(
                       tooltip:
                           _isLocked ? 'Déverrouiller' : 'Verrouiller l\'écran',
