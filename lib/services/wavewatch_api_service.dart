@@ -3,24 +3,28 @@ import 'package:http/http.dart' as http;
 
 import '../core/config/api_config.dart';
 import '../models/media_item.dart';
-import 'seed_catalog.dart';
 
 class CatalogResult {
   final List<MediaItem> movies;
   final List<MediaItem> series;
   final List<MediaItem> anime;
   final bool isFromLiveApi;
+  final String? errorMessage;
 
   const CatalogResult({
     required this.movies,
     required this.series,
     required this.anime,
     required this.isFromLiveApi,
+    this.errorMessage,
   });
 
   List<MediaItem> get all => [...movies, ...series, ...anime];
 }
 
+/// Service API réel WaveWatch (aucune donnée fictive de secours injectée).
+/// Si l'API distante est inaccessible ou exige une authentification,
+/// renvoie des listes vides et un message d'erreur explicite.
 class WaveWatchApiService {
   final http.Client _client;
 
@@ -41,30 +45,24 @@ class WaveWatchApiService {
         liveMovies.isNotEmpty || liveSeries.isNotEmpty || liveAnime.isNotEmpty;
 
     return CatalogResult(
-      movies: liveMovies.isNotEmpty ? liveMovies : SeedCatalog.movies,
-      series: liveSeries.isNotEmpty ? liveSeries : SeedCatalog.series,
-      anime: liveAnime.isNotEmpty ? liveAnime : SeedCatalog.anime,
+      movies: liveMovies,
+      series: liveSeries,
+      anime: liveAnime,
       isFromLiveApi: hasLiveData,
+      errorMessage: hasLiveData
+          ? null
+          : 'Impossible de charger les données en direct depuis ${ApiConfig.apiBaseUrl}.',
     );
   }
 
-  Future<List<MediaItem>> search(String query, List<MediaItem> localCatalog) async {
+  Future<List<MediaItem>> search(String query, List<MediaItem> _) async {
     final normalized = query.trim();
-    if (normalized.isEmpty) return localCatalog;
+    if (normalized.isEmpty) return const [];
 
-    final live = await _fetchList(
+    return _fetchList(
       '${ApiConfig.searchPath}?q=${Uri.encodeQueryComponent(normalized)}',
       null,
     );
-    if (live.isNotEmpty) return live;
-
-    final q = normalized.toLowerCase();
-    return localCatalog.where((item) {
-      return item.title.toLowerCase().contains(q) ||
-          item.originalTitle.toLowerCase().contains(q) ||
-          item.synopsis.toLowerCase().contains(q) ||
-          item.genres.any((g) => g.toLowerCase().contains(q));
-    }).toList();
   }
 
   Future<List<MediaItem>> _fetchList(String path, MediaType? fallbackType) async {

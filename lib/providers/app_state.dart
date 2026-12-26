@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../models/media_item.dart';
 import '../services/my_list_service.dart';
-import '../services/seed_catalog.dart';
 import '../services/wavewatch_api_service.dart';
 
 class AppState extends ChangeNotifier {
@@ -20,9 +19,9 @@ class AppState extends ChangeNotifier {
   bool _isSearching = false;
   String? _errorMessage;
 
-  List<MediaItem> _movies = SeedCatalog.movies;
-  List<MediaItem> _series = SeedCatalog.series;
-  List<MediaItem> _anime = SeedCatalog.anime;
+  List<MediaItem> _movies = const [];
+  List<MediaItem> _series = const [];
+  List<MediaItem> _anime = const [];
   List<MediaItem> _searchResults = const [];
   Set<String> _myListIds = {};
   Map<String, double> _watchProgress = {};
@@ -92,7 +91,7 @@ class AppState extends ChangeNotifier {
       _series = catalog.series;
       _anime = catalog.anime;
       _isFromLiveApi = catalog.isFromLiveApi;
-      _errorMessage = null;
+      _errorMessage = catalog.errorMessage;
     } catch (e) {
       _errorMessage = 'Impossible de charger les données en direct.';
     } finally {
