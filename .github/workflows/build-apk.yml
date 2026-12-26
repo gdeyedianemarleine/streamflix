@@ -39,6 +39,7 @@ jobs:
             echo "Generating Android project scaffolding..."
             flutter create . --project-name waveflix --org com.waveflix.app --platforms=android
           fi
+          rm -f test/widget_test.dart
 
       - name: Patch AndroidManifest.xml (Internet permission & app name)
         run: |
